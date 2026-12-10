@@ -1,0 +1,17 @@
+{
+  "name": "ask-my-docs",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev --workspace @askmydocs/api\" \"npm run dev --workspace web\"",
+    "build": "npm run build --workspace @askmydocs/api && npm run build --workspace web",
+    "start": "concurrently -k -n api,web -c blue,green \"npm run start --workspace @askmydocs/api\" \"npm run start --workspace web\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
