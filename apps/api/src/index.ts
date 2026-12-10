@@ -1,9 +1,12 @@
-import express, { NextFunction, Request, Response } from "express";
+import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
+import { HTTP_STATUS } from "./config/constants";
 import { checkDb, closeDb } from "./db/pool";
+import { errorHandler, notFound } from "./middleware/error";
+import { authRouter } from "./modules/auth/auth.routes";
  
 const app = express();
  
@@ -25,25 +28,19 @@ app.get("/health", async (_req, res) => {
     res.json({ status: "ok" });
   } catch (err) {
     console.error("Health check failed:", err);
-    res.status(503).json({ status: "error", message: "database unavailable" });
+    res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({
+      status: "error",
+      message: "database unavailable",
+    });
   }
 });
  
-// Mount feature routers here as you build them:
-// app.use("/auth", authRouter);
+app.use("/auth", authRouter);
 // app.use("/documents", documentsRouter);
 // app.use("/chat", chatRouter);
  
-// ---------- 404 + error handling (move to middleware/error.ts later) ----------
-app.use((_req, res) => {
-  res.status(404).json({ error: "Not found" });
-});
- 
-app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
-  console.error(err);
-  // Never leak stack traces or internals to the client.
-  res.status(500).json({ error: "Internal server error" });
-});
+app.use(notFound);
+app.use(errorHandler);
  
 // ---------- Start + graceful shutdown ----------
 async function main() {

@@ -25,6 +25,7 @@ services:
     environment:
       API_PORT: 4000
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-dev-only-change-me-32}
+      JWT_EXPIRES_IN_DAYS: ${JWT_EXPIRES_IN_DAYS:-7}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       DATABASE_URL: postgresql://${POSTGRES_USER:-askmydocs}:${POSTGRES_PASSWORD:-askmydocs_dev_only}@db:5432/${POSTGRES_DB:-askmydocs}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
