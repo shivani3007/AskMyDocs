@@ -49,9 +49,9 @@ app.use((req, res, next) => {
   console.log("INCOMING:", req.method, req.originalUrl, req.url);
   next();
 });
-app.use("/api/auth", authRouter);
-app.use("/api/documents", documentsRouter);
-app.use("/api/chat", chatRouter);
+app.use("/auth", authRouter);
+app.use("/documents", documentsRouter);
+app.use("/chat", chatRouter);
  
 app.use(notFound);
 app.use(errorHandler);

@@ -13,21 +13,23 @@
   "rewrites": [
     {
       "source": "/health",
-      "destination": {
-        "service": "api"
-      }
+      "destination": { "service": "api" }
     },
     {
-      "source": "/api/(.*)",
-      "destination": {
-        "service": "api"
-      }
+      "source": "/auth/(.*)",
+      "destination": { "service": "api" }
+    },
+    {
+      "source": "/documents/(.*)",
+      "destination": { "service": "api" }
+    },
+    {
+      "source": "/chat/(.*)",
+      "destination": { "service": "api" }
     },
     {
       "source": "/(.*)",
-      "destination": {
-        "service": "web"
-      }
+      "destination": { "service": "web" }
     }
   ]
 }
