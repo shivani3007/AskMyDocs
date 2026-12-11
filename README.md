@@ -1,9 +1,9 @@
 # Chat With Your Documents
 
 Starter project for the ViralLens take-home: a private document Q&A application
-with answers grounded in uploaded files and citations. This first setup phase
-contains the web and API scaffolds plus a local PostgreSQL/pgvector service; it
-does not yet implement upload, authentication, chat, or RAG features.
+with answers grounded in uploaded files and citations. The web app includes
+signup, login, and protected-route scaffolding. Document upload and Q&A features
+will be added later.
 
 ## Stack
 
@@ -23,9 +23,9 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open [http://localhost:4000](http://localhost:4000) for the web scaffold.
+Open [http://localhost:3000](http://localhost:3000) to sign up or log in.
 The API health check is at [http://localhost:4000/health](http://localhost:4000/health).
-PostgreSQL is available on port `5432`.
+PostgreSQL is available on port `54329`.
 
 The `.env` file contains local-only development defaults and is ignored by git.
 Replace them before using this setup outside a trusted local machine. To stop
@@ -42,9 +42,9 @@ npm install
 npm run dev
 ```
 
-The API reads `DATABASE_URL` from the root `.env`. The starter currently exposes
-only `GET /health`; database access and product features will be added in later
-steps.
+The API reads `DATABASE_URL` from the root `.env`. Set `API_INTERNAL_URL` to
+`http://localhost:4000` when running the web app outside Docker. Document
+upload and Q&A features will be added in later steps.
 
 ## Project layout
 
