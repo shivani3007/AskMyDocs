@@ -45,7 +45,7 @@ app.get("/health", async (_req, res) => {
   }
 });
  
-app.use("/auth", authRouter);
+app.use("/api/auth", authRouter);
 app.use("/documents", documentsRouter);
 app.use("/chat", chatRouter);
  
