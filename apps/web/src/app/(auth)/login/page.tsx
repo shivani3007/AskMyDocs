@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { AuthForm } from "@/components/AuthForm";
-import { AuthFormSkeleton } from "@/components/AuthFormSkeleton";
+import { AuthForm } from "@/components/auth/AuthForm";
+import { AuthFormSkeleton } from "@/components/auth/AuthFormSkeleton";
 
 type LoginPageProps = {
   searchParams: Promise<{ next?: string | string[] }>;

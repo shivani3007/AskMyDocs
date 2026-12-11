@@ -107,7 +107,8 @@ async function findVectorCandidates(
               1 - (c.embedding <=> $2::vector) AS vector_score
        FROM chunks c
        JOIN documents d ON d.id = c.document_id
-       WHERE c.user_id = $1 AND d.is_active = TRUE AND d.status = 'ready'
+       WHERE c.user_id = $1 AND d.user_id = $1
+         AND d.is_active = TRUE AND d.status = 'ready'
        ORDER BY c.embedding <=> $2::vector
        LIMIT $3`,
       [userId, embedding, RETRIEVAL_VECTOR_CANDIDATES]
@@ -125,7 +126,8 @@ async function findKeywordCandidates(
             c.chunk_type, c.page_start, c.page_end, NULL AS vector_score
      FROM chunks c
      JOIN documents d ON d.id = c.document_id
-     WHERE c.user_id = $1 AND d.is_active = TRUE AND d.status = 'ready'
+     WHERE c.user_id = $1 AND d.user_id = $1
+       AND d.is_active = TRUE AND d.status = 'ready'
        AND c.tsv @@ websearch_to_tsquery('english', $2)
      ORDER BY ts_rank(c.tsv, websearch_to_tsquery('english', $2)) DESC
      LIMIT $3`,

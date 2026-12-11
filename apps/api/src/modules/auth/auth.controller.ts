@@ -33,7 +33,6 @@ export const meController: RequestHandler = (req, res) => {
     throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
   }
 
-  res.setHeader("Cache-Control", "no-store");
   res.status(HTTP_STATUS.OK).json({ user: req.user });
 };
 

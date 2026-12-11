@@ -1,5 +1,16 @@
-import { LIST_PAGE_SIZE } from "@/lib/constants";
-import type { Document, ListResponse, UploadResponse } from "@/lib/types";
+import {
+  CHAT_REQUEST_TIMEOUT_MS,
+  CONVERSATIONS_PAGE_SIZE,
+  LIST_PAGE_SIZE,
+} from "@/lib/constants";
+import type {
+  ChatResponse,
+  ConversationDetail,
+  ConversationSummary,
+  Document,
+  ListResponse,
+  UploadResponse,
+} from "@/lib/types";
 
 export type User = {
   id: string;
@@ -26,6 +37,7 @@ type ApiFetchOptions = {
   method?: string;
   body?: unknown;
   redirectOnUnauthorized?: boolean;
+  signal?: AbortSignal;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -73,7 +85,8 @@ export async function apiFetch<T>(
   {
     method = "GET",
     body,
-    redirectOnUnauthorized = false,
+    redirectOnUnauthorized = true,
+    signal,
   }: ApiFetchOptions = {},
 ): Promise<T> {
   const headers = new Headers();
@@ -92,6 +105,7 @@ export async function apiFetch<T>(
       body: hasBody ? (isMultipart ? body : JSON.stringify(body)) : undefined,
       credentials: "same-origin",
       cache: "no-store",
+      signal,
     });
   } catch {
     throw new ApiError(
@@ -143,6 +157,7 @@ export function signup(email: string, password: string) {
   return apiFetch<AuthResponse>("/auth/signup", {
     method: "POST",
     body: { email, password },
+    redirectOnUnauthorized: false,
   });
 }
 
@@ -150,15 +165,21 @@ export function login(email: string, password: string) {
   return apiFetch<AuthResponse>("/auth/login", {
     method: "POST",
     body: { email, password },
+    redirectOnUnauthorized: false,
   });
 }
 
 export async function logout(): Promise<void> {
-  await apiFetch<void>("/auth/logout", { method: "POST" });
+  await apiFetch<void>("/auth/logout", {
+    method: "POST",
+    redirectOnUnauthorized: false,
+  });
 }
 
 export function getMe() {
-  return apiFetch<AuthResponse>("/auth/me");
+  return apiFetch<AuthResponse>("/auth/me", {
+    redirectOnUnauthorized: true,
+  });
 }
 
 export function listDocuments(
@@ -173,6 +194,22 @@ export function listDocuments(
   return apiFetch<ListResponse>(`/documents?${query}`, {
     redirectOnUnauthorized: true,
   });
+}
+
+export async function deleteDocument(
+  id: string,
+): Promise<{ message: string; deletedConversations: number }> {
+  const response = await apiFetch<{
+    message: string;
+    deletedConversations?: number;
+  }>(`/documents/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    redirectOnUnauthorized: true,
+  });
+  return {
+    ...response,
+    deletedConversations: response.deletedConversations ?? 0,
+  };
 }
 
 export function uploadDocument(file: File): Promise<UploadResponse> {
@@ -196,8 +233,74 @@ export function retryDocument(id: string): Promise<{ document: Document }> {
   );
 }
 
-export async function deleteDocument(id: string): Promise<void> {
-  await apiFetch<unknown>(`/documents/${encodeURIComponent(id)}`, {
+export async function askQuestion(
+  question: string,
+  conversationId: string | null,
+  signal?: AbortSignal,
+): Promise<ChatResponse> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, CHAT_REQUEST_TIMEOUT_MS);
+  const abortFromCaller = () => controller.abort();
+
+  if (signal?.aborted) {
+    abortFromCaller();
+  } else {
+    signal?.addEventListener("abort", abortFromCaller, { once: true });
+  }
+
+  try {
+    return await apiFetch<ChatResponse>("/chat", {
+      method: "POST",
+      body: conversationId ? { question, conversationId } : { question },
+      redirectOnUnauthorized: true,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiError(0, "This is taking too long. Please try again.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", abortFromCaller);
+  }
+}
+
+export function listConversations(
+  limit = CONVERSATIONS_PAGE_SIZE,
+  offset = 0,
+): Promise<{ conversations: ConversationSummary[]; total: number }> {
+  const query = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  return apiFetch<{ conversations: ConversationSummary[]; total: number }>(
+    `/chat/conversations?${query}`,
+    {
+      redirectOnUnauthorized: true,
+    },
+  );
+}
+
+export function getConversation(
+  id: string,
+  signal?: AbortSignal,
+): Promise<ConversationDetail> {
+  return apiFetch<ConversationDetail>(
+    `/chat/conversations/${encodeURIComponent(id)}`,
+    {
+      redirectOnUnauthorized: true,
+      signal,
+    },
+  );
+}
+
+export async function deleteConversation(id: string): Promise<void> {
+  await apiFetch<unknown>(`/chat/conversations/${encodeURIComponent(id)}`, {
     method: "DELETE",
     redirectOnUnauthorized: true,
   });

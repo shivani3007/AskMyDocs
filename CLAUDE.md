@@ -12,6 +12,12 @@
   claims, and provide citations with document and page details.
 - Verify changes using the narrowest applicable build or test command.
 
+## Privacy rules
+
+- Every query touching user data must be scoped by the authenticated `user_id` or an owner-scoped join.
+- Every authenticated API response must send `Cache-Control: no-store` and `Vary: Cookie`.
+- Never keep per-user data in module-level state.
+
 ## AI setup notes
 
 The initial `create-next-app` invocation rejected the nested destination before

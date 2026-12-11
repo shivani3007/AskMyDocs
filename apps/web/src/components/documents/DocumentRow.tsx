@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import { BYTES_PER_KILOBYTE, BYTES_PER_MEGABYTE } from "@/lib/constants";
 import type { Document } from "@/lib/types";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge } from "@/components/documents/StatusBadge";
 
 type DocumentRowProps = {
   document: Document;
@@ -156,7 +156,8 @@ export function DocumentRow({
               className="break-words text-sm text-rose-950"
             >
               Delete &apos;{document.filename}&apos;? This permanently removes
-              the file and all its versions and cannot be undone.
+              the file, all its versions, and any chats that used it. This
+              cannot be undone.
             </p>
             <div className="mt-3 flex flex-wrap justify-end gap-2">
               <button
