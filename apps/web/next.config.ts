@@ -26,6 +26,9 @@ const nextConfig: NextConfig = {
     ];
   },
   async rewrites() {
+    // On Vercel, vercel.json routes /api/* to the Express service.
+    if (process.env.VERCEL) return [];
+
     const apiInternalUrl = (
       process.env.API_INTERNAL_URL ?? "http://localhost:4000"
     ).replace(/\/$/, "");
