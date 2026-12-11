@@ -6,7 +6,7 @@ import { AppError } from "../utils/AppError";
 import { multerErrorToAppError } from "./upload";
 
 export const notFound: RequestHandler = (_req, res) => {
-  res.status(HTTP_STATUS.NOT_FOUND).json({ error: "Not found" });
+  res.status(HTTP_STATUS.NOT_FOUND).json({ error: "Not found", path: _req.originalUrl });
 };
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {

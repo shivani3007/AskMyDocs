@@ -45,6 +45,10 @@ app.get("/health", async (_req, res) => {
   }
 });
  
+app.use((req, res, next) => {
+  console.log("INCOMING:", req.method, req.originalUrl, req.url);
+  next();
+});
 app.use("/api/auth", authRouter);
 app.use("/documents", documentsRouter);
 app.use("/chat", chatRouter);
