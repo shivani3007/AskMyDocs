@@ -16,11 +16,8 @@
     { "source": "/auth", "destination": { "service": "api" } },
     { "source": "/auth/:path*", "destination": { "service": "api" } },
 
-    { "source": "/documents", "destination": { "service": "api" } },
-    { "source": "/documents/:path*", "destination": { "service": "api" } },
-
-    { "source": "/chat", "destination": { "service": "api" } },
-    { "source": "/chat/:path*", "destination": { "service": "api" } },
+    { "source": "/api", "destination": { "service": "api" } },
+    { "source": "/api/:path*", "destination": { "service": "api" } },
 
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
