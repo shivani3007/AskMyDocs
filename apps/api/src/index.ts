@@ -3,10 +3,19 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { env } from "./config/env";
-import { HTTP_STATUS } from "./config/constants";
+import {
+  HTTP_STATUS,
+  INGESTION_SHUTDOWN_TIMEOUT_MS,
+} from "./config/constants";
 import { checkDb, closeDb } from "./db/pool";
 import { errorHandler, notFound } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
+import { documentsRouter } from "./modules/documents/documents.routes";
+import { listProcessingDocumentIds } from "./modules/documents/documents.repository";
+import {
+  enqueueIngestion,
+  waitForIngestionQueueIdle,
+} from "./modules/documents/ingestion.queue";
  
 const app = express();
  
@@ -36,7 +45,7 @@ app.get("/health", async (_req, res) => {
 });
  
 app.use("/auth", authRouter);
-// app.use("/documents", documentsRouter);
+app.use("/documents", documentsRouter);
 // app.use("/chat", chatRouter);
  
 app.use(notFound);
@@ -45,6 +54,10 @@ app.use(errorHandler);
 // ---------- Start + graceful shutdown ----------
 async function main() {
   await checkDb(); // fail at startup if the DB or pgvector is not ready
+  const processingDocumentIds = await listProcessingDocumentIds();
+  for (const documentId of processingDocumentIds) {
+    enqueueIngestion(documentId);
+  }
  
   const server = app.listen(env.PORT, () => {
     console.log(`API listening on http://localhost:${env.PORT}`);
@@ -53,6 +66,7 @@ async function main() {
   const shutdown = async (signal: string) => {
     console.log(`${signal} received, shutting down...`);
     server.close(async () => {
+      await waitForIngestionQueueIdle(INGESTION_SHUTDOWN_TIMEOUT_MS);
       await closeDb();
       process.exit(0);
     });

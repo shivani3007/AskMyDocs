@@ -28,11 +28,14 @@ services:
       JWT_EXPIRES_IN_DAYS: ${JWT_EXPIRES_IN_DAYS:-7}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       DATABASE_URL: postgresql://${POSTGRES_USER:-askmydocs}:${POSTGRES_PASSWORD:-askmydocs_dev_only}@db:5432/${POSTGRES_DB:-askmydocs}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
-      LLM_MODEL: ${LLM_MODEL:-gpt-4.1-mini}
+      STORAGE_DIR: /workspace/apps/api/uploads
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
     ports:
       - "4000:4000"
+    volumes:
+      - uploads_data:/workspace/apps/api/uploads
     depends_on:
       db:
         condition: service_healthy
@@ -53,3 +56,4 @@ services:
 
 volumes:
   postgres_data:
+  uploads_data:

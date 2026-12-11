@@ -20,10 +20,11 @@ const schema = z.object({
   // File storage + upload limits
   STORAGE_DIR: z.string().default("./uploads"),
   MAX_UPLOAD_MB: z.coerce.number().default(25),
+  GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
+  GEMINI_MODEL: z.string().default("gemini-4-hydrogen"),
 
-  // AI providers: optional for now, make them required when you wire up RAG
-  OPENAI_API_KEY: z.string().optional(),
-  ANTHROPIC_API_KEY: z.string().optional(),
+  // The key stays optional so the API can start before provider setup.
+  GEMINI_API_KEY: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

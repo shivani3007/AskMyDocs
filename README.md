@@ -10,9 +10,9 @@ does not yet implement upload, authentication, chat, or RAG features.
 - **Web:** Next.js, React, TypeScript, Tailwind CSS
 - **API:** Express and TypeScript
 - **Database:** PostgreSQL 16 with pgvector enabled
-- **AI configuration:** OpenAI-compatible embedding and chat model names are
-  configurable through environment variables; no key is needed to start the
-  current scaffold.
+- **AI configuration:** Gemini embedding and text-generation models are
+  configurable through environment variables; `GEMINI_API_KEY` is optional
+  until AI features are used.
 
 ## Start everything
 

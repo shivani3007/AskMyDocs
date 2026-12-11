@@ -20,7 +20,78 @@ export const HTTP_STATUS = {
   NOT_FOUND: 404,
   CONFLICT: 409,
   PAYLOAD_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA_TYPE: 415,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_SERVER_ERROR: 500,
   SERVICE_UNAVAILABLE: 503,
+  ACCEPTED: 202,
 } as const;
+
+export const ALLOWED_UPLOAD_TYPES = {
+  ".pdf": "application/pdf",
+  ".txt": "text/plain",
+  ".md": "text/markdown",
+} as const;
+
+export const FILENAME_MAX_LENGTH = 255;
+
+/** Default page size for the user's active documents. */
+export const DOCUMENTS_LIST_DEFAULT_LIMIT = 50;
+/** Maximum page size for the user's active documents. */
+export const DOCUMENTS_LIST_MAX_LIMIT = 100;
+
+/** Target token count for each text chunk. */
+export const CHUNK_TARGET_TOKENS = 500;
+/** Maximum estimated tokens allowed in a text chunk. */
+export const CHUNK_MAX_TOKENS = 700;
+/** Approximate text overlap between consecutive text chunks. */
+export const CHUNK_OVERLAP_TOKENS = 75;
+/** Minimum estimated tokens before merging a final text chunk. */
+export const CHUNK_MIN_TOKENS = 40;
+/** Maximum estimated tokens allowed in each table chunk. */
+export const TABLE_CHUNK_MAX_TOKENS = 800;
+/** Approximate characters per token; this is a rough estimate. */
+export const CHARS_PER_TOKEN = 4;
+/** Maximum number of pages accepted from one PDF. */
+export const MAX_PDF_PAGES = 300;
+/** Maximum number of chunks accepted from one document. */
+export const MAX_CHUNKS_PER_DOCUMENT = 2000;
+/** Minimum extracted PDF characters required to reject likely scans. */
+export const MIN_EXTRACTED_CHARS = 20;
+/** Number of leading chunks shown by the inspection script. */
+export const INSPECT_PREVIEW_CHUNKS = 3;
+/** Maximum characters displayed for each preview chunk. */
+export const INSPECT_PREVIEW_CHARS = 200;
+
+/** Vertical tolerance used to group PDF text items into lines. */
+export const PDF_LINE_Y_TOLERANCE = 2.5;
+/** Gap multiple required to split adjacent PDF text items into cells. */
+export const PDF_CELL_GAP_MULTIPLIER = 1.5;
+/** Gap multiple used when deciding if adjacent PDF items need a space. */
+export const PDF_ITEM_SPACE_GAP_MULTIPLIER = 0.25;
+/** Minimum cells required for a PDF line to be considered tabular. */
+export const PDF_TABLE_MIN_CELLS = 3;
+/** Minimum consecutive PDF table rows required for a table block. */
+export const PDF_TABLE_MIN_ROWS = 2;
+/** Gap multiple that starts a new PDF text paragraph. */
+export const PDF_PARAGRAPH_GAP_MULTIPLIER = 1.6;
+/** Embedding dimensions; must match vector(1536) in db/init.sql. */
+export const EMBEDDING_DIMENSIONS = 1536;
+/** Number of texts sent in each embedding request. */
+export const EMBEDDING_BATCH_SIZE = 64;
+/** Maximum wait for a single embedding provider request. */
+export const GEMINI_REQUEST_TIMEOUT_MS = 60_000;
+/** Number of automatic retries for embedding provider requests. */
+export const GEMINI_MAX_RETRIES = 3;
+/** Number of chunk rows inserted per SQL statement. */
+export const CHUNK_INSERT_BATCH_SIZE = 100;
+/** Maximum number of ingestion jobs processed at once. */
+export const INGESTION_CONCURRENCY = 2;
+/** Maximum persisted length of a user-safe ingestion error. */
+export const ERROR_MESSAGE_MAX_LENGTH = 500;
+/** Maximum wait for queued ingestion during shutdown. */
+export const INGESTION_SHUTDOWN_TIMEOUT_MS = 10_000;
+/** Number of attempts to remove a deleted document's stored file. */
+export const STORAGE_REMOVE_MAX_ATTEMPTS = 3;
+/** Delay between attempts to remove a deleted document's stored file. */
+export const STORAGE_REMOVE_RETRY_DELAY_MS = 200;

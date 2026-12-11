@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Chat With Your Documents: PostgreSQL + pgvector schema
 -- Put this in db/init.sql (docker-entrypoint-initdb.d runs it on first start)
--- Embedding dimension 1536 = OpenAI text-embedding-3-small.
+-- Embedding dimension 1536 = Gemini embedding outputDimensionality.
 -- If you use another model, change vector(1536) to match it.
 -- =====================================================================
 
