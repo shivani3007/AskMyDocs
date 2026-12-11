@@ -52,6 +52,7 @@ export interface DeletedDocuments {
   filename: string;
   documentIds: string[];
   storageKeys: string[];
+  deletedConversationCount: number;
 }
 
 export async function findActiveByFilename(
@@ -334,6 +335,19 @@ export async function deleteAllVersions(
       [userId, document.filename]
     );
 
+    const conversationsResult = await client.query(
+      `DELETE FROM conversations
+       WHERE user_id = $1 AND id IN (
+         SELECT DISTINCT m.conversation_id
+         FROM message_citations mc
+         JOIN messages m ON m.id = mc.message_id
+         JOIN chunks c ON c.id = mc.chunk_id
+         JOIN documents d ON d.id = c.document_id
+         WHERE d.user_id = $1 AND d.filename = $2
+       )`,
+      [userId, document.filename]
+    );
+
     const deletedResult = await client.query<{
       id: string;
       storage_key: string;
@@ -351,6 +365,7 @@ export async function deleteAllVersions(
       filename: document.filename,
       documentIds: deletedResult.rows.map((row) => row.id),
       storageKeys: deletedResult.rows.map((row) => row.storage_key),
+      deletedConversationCount: conversationsResult.rowCount ?? 0,
     };
   });
 }

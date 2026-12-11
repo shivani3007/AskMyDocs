@@ -126,3 +126,9 @@ export const LLM_TEMPERATURE = 0.1;
 /** User-safe response when retrieved documents do not answer the question. */
 export const NO_ANSWER_MESSAGE =
   "I couldn't find the answer to that in your documents.";
+/** Default page size for conversation history listings. */
+export const CONVERSATIONS_LIST_DEFAULT_LIMIT = 30;
+/** Maximum page size for conversation history listings. */
+export const CONVERSATIONS_LIST_MAX_LIMIT = 100;
+/** Maximum messages returned when loading a conversation. */
+export const CONVERSATION_MESSAGES_MAX = 200;

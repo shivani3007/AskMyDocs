@@ -178,7 +178,7 @@ export async function deleteDocument(
   userId: string,
   id: string,
   dependencies: DeleteDocumentDependencies = deleteDocumentDependencies
-): Promise<void> {
+): Promise<number> {
   const deleted = await dependencies.deleteVersions(id, userId);
   if (!deleted) {
     throw new AppError(HTTP_STATUS.NOT_FOUND, "Document not found");
@@ -216,4 +216,9 @@ export async function deleteDocument(
       })
     );
   }
+
+  if (deleted.deletedConversationCount > 0) {
+    console.info("Deleted conversations", deleted.deletedConversationCount);
+  }
+  return deleted.deletedConversationCount;
 }
