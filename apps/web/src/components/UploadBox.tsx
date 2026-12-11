@@ -45,7 +45,7 @@ function getValidationError(file: File): string | null {
     extensionIndex < 0 ? "" : file.name.slice(extensionIndex).toLowerCase();
 
   if (!ALLOWED_EXTENSIONS.some((allowed) => allowed === extension)) {
-    return "only PDF, TXT and MD files are supported";
+    return "Only PDF, DOCX, TXT and MD files are supported";
   }
   if (file.size === 0) {
     return "file is empty";
@@ -232,7 +232,7 @@ export function UploadBox({ onUploaded }: UploadBoxProps) {
               Upload documents
             </h2>
             <p id="upload-help" className="mt-1 text-sm text-slate-600">
-              Drop files here or choose files. PDF, TXT and MD files up to{" "}
+              Drop files here or choose files. PDF, DOCX, TXT and MD files up to{" "}
               {MAX_UPLOAD_MB} MB each.
             </p>
           </div>
@@ -248,7 +248,7 @@ export function UploadBox({ onUploaded }: UploadBoxProps) {
           ref={inputRef}
           type="file"
           multiple
-          accept=".pdf,.txt,.md"
+          accept=".pdf,.docx,.txt,.md"
           aria-label="Choose document files"
           className="sr-only"
           tabIndex={-1}

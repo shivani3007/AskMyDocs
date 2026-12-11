@@ -29,9 +29,17 @@ export const HTTP_STATUS = {
 
 export const ALLOWED_UPLOAD_TYPES = {
   ".pdf": "application/pdf",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".txt": "text/plain",
   ".md": "text/markdown",
 } as const;
+
+/** Maximum declared uncompressed size of a DOCX archive, in mebibytes. */
+export const DOCX_MAX_UNCOMPRESSED_MB = 100;
+/** Maximum number of entries accepted in a DOCX archive. */
+export const DOCX_MAX_ENTRIES = 2000;
+/** Maximum HTML output size accepted from DOCX conversion. */
+export const DOCX_MAX_TEXT_CHARS = 5_000_000;
 
 export const FILENAME_MAX_LENGTH = 255;
 
@@ -126,3 +134,9 @@ export const LLM_TEMPERATURE = 0.1;
 /** User-safe response when retrieved documents do not answer the question. */
 export const NO_ANSWER_MESSAGE =
   "I couldn't find the answer to that in your documents.";
+/** Default page size for conversation history listings. */
+export const CONVERSATIONS_LIST_DEFAULT_LIMIT = 30;
+/** Maximum page size for conversation history listings. */
+export const CONVERSATIONS_LIST_MAX_LIMIT = 100;
+/** Maximum messages returned when loading a conversation. */
+export const CONVERSATION_MESSAGES_MAX = 200;

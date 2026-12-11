@@ -3,6 +3,7 @@ import {
   CHAT_HISTORY_MESSAGES,
   CITATION_SNIPPET_CHARS,
   CONVERSATION_TITLE_MAX_LENGTH,
+  CONVERSATIONS_LIST_DEFAULT_LIMIT,
   HTTP_STATUS,
   NO_ANSWER_MESSAGE,
 } from "../../config/constants";
@@ -14,7 +15,15 @@ import { RetrievedChunk, retrieveChunks } from "../../rag/retrieve";
 import {
   findConversationForUser,
   ConversationRow,
+  countConversations as countConversationsRepository,
+  ConversationCitationRow,
+  ConversationListItem,
+  deleteConversation as deleteConversationRepository,
+  findCitationsForMessages,
+  findConversationMessages,
+  ConversationMessageRow,
   getRecentMessages,
+  listConversations as listConversationsRepository,
   RecentMessageRow,
   saveExchange,
   SavedExchange,
@@ -66,6 +75,11 @@ interface ChatDependencies {
   buildPrompt: typeof buildPrompt;
   generateAnswer: (prompt: ReturnType<typeof buildPrompt>) => Promise<ModelAnswer>;
   saveExchange: (exchange: Parameters<typeof saveExchange>[0]) => Promise<SavedExchange>;
+  listConversations: typeof listConversationsRepository;
+  countConversations: typeof countConversationsRepository;
+  findConversationMessages: typeof findConversationMessages;
+  findCitationsForMessages: typeof findCitationsForMessages;
+  deleteConversation: typeof deleteConversationRepository;
 }
 
 const defaultDependencies: ChatDependencies = {
@@ -76,6 +90,11 @@ const defaultDependencies: ChatDependencies = {
   buildPrompt,
   generateAnswer,
   saveExchange,
+  listConversations: listConversationsRepository,
+  countConversations: countConversationsRepository,
+  findConversationMessages,
+  findCitationsForMessages,
+  deleteConversation: deleteConversationRepository,
 };
 
 function answerCitations(
@@ -193,4 +212,90 @@ export async function askQuestion(
       citations,
     },
   };
+}
+
+export async function listConversations(
+  userId: string,
+  limit: number = CONVERSATIONS_LIST_DEFAULT_LIMIT,
+  offset = 0,
+  overrides: Partial<ChatDependencies> = {}
+): Promise<{ conversations: ConversationListItem[]; total: number }> {
+  const dependencies = { ...defaultDependencies, ...overrides };
+  const [conversations, total] = await Promise.all([
+    dependencies.listConversations(userId, limit, offset),
+    dependencies.countConversations(userId),
+  ]);
+  return { conversations, total };
+}
+
+export async function getConversation(
+  userId: string,
+  id: string,
+  overrides: Partial<ChatDependencies> = {}
+): Promise<{
+  conversation: { id: string; title: string | null; createdAt: Date };
+  messages: Array<{
+    id: string;
+    role: "user" | "assistant";
+    content: string;
+    answered: boolean | null;
+    createdAt: Date;
+    citations: ChatCitation[];
+  }>;
+}> {
+  const dependencies = { ...defaultDependencies, ...overrides };
+  const conversation = await dependencies.findConversationForUser(id, userId);
+  if (!conversation) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Conversation not found");
+  }
+
+  const messages = await dependencies.findConversationMessages(id, userId);
+  const citationRows = await dependencies.findCitationsForMessages(
+    messages.map((message) => message.id),
+    userId
+  );
+  const citationsByMessage = new Map<string, ConversationCitationRow[]>();
+  for (const citation of citationRows) {
+    const messageCitations = citationsByMessage.get(citation.message_id) ?? [];
+    messageCitations.push(citation);
+    citationsByMessage.set(citation.message_id, messageCitations);
+  }
+
+  return {
+    conversation: {
+      id: conversation.id,
+      title: conversation.title,
+      createdAt: conversation.created_at,
+    },
+    messages: messages.map((message: ConversationMessageRow) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      answered: message.role === "user" ? null : message.answered,
+      createdAt: message.created_at,
+      citations: (citationsByMessage.get(message.id) ?? [])
+        .sort((left, right) => left.rank - right.rank)
+        .map((citation) => ({
+          chunkId: citation.chunk_id,
+          documentId: citation.document_id,
+          filename: citation.filename,
+          pageStart: citation.page_start,
+          pageEnd: citation.page_end,
+          snippet: citation.snippet,
+          score: citation.score ?? 0,
+        })),
+    })),
+  };
+}
+
+export async function deleteConversation(
+  userId: string,
+  id: string,
+  overrides: Partial<ChatDependencies> = {}
+): Promise<void> {
+  const dependencies = { ...defaultDependencies, ...overrides };
+  const deleted = await dependencies.deleteConversation(id, userId);
+  if (!deleted) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Conversation not found");
+  }
 }

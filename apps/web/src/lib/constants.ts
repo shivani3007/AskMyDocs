@@ -3,7 +3,7 @@ export const POLL_INTERVAL_MS = 3000;
 // Must match the API's MAX_UPLOAD_MB.
 export const MAX_UPLOAD_MB = 25;
 // Keep supported suffixes aligned with the API's document validation.
-export const ALLOWED_EXTENSIONS = [".pdf", ".txt", ".md"] as const;
+export const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"] as const;
 // Number of documents requested for each page.
 export const LIST_PAGE_SIZE = 50;
 // Leave space for multipart framing above the maximum file size.

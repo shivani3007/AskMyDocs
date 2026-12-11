@@ -406,7 +406,7 @@ export function DocumentsManager() {
         <DocumentListSkeleton />
       ) : state.documents.length === 0 && !state.error ? (
         <p className="rounded-xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center text-sm text-slate-600">
-          No documents yet. Upload a PDF, TXT or Markdown file to get started.
+          No documents yet. Supported types: PDF, DOCX, TXT and MD.
         </p>
       ) : (
         state.documents.length > 0 && (

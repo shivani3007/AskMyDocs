@@ -83,7 +83,7 @@ export const retryDocumentController: RequestHandler<
 
 export const deleteDocumentController: RequestHandler<
   Record<string, string>,
-  { message: string },
+  { message: string; deletedConversations: number },
   unknown,
   unknown,
   { params: DocumentIdParams }
@@ -92,6 +92,12 @@ export const deleteDocumentController: RequestHandler<
     throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
   }
 
-  await deleteDocument(req.user.id, res.locals.params.id);
-  res.status(HTTP_STATUS.OK).json({ message: "File deleted successfully" });
+  const deletedConversations = await deleteDocument(
+    req.user.id,
+    res.locals.params.id
+  );
+  res.status(HTTP_STATUS.OK).json({
+    message: "File deleted successfully",
+    deletedConversations,
+  });
 };
