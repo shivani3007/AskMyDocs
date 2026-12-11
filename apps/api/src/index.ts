@@ -50,8 +50,8 @@ app.use((req, res, next) => {
   next();
 });
 app.use("/api/auth", authRouter);
-app.use("/documents", documentsRouter);
-app.use("/chat", chatRouter);
+app.use("/api/documents", documentsRouter);
+app.use("/api/chat", chatRouter);
  
 app.use(notFound);
 app.use(errorHandler);
