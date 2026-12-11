@@ -34,10 +34,10 @@ const nextConfig: NextConfig = {
     ).replace(/\/$/, "");
 
     return [
-      {
-        source: "/api/:path*",
-        destination: `${apiInternalUrl}/:path*`,
-      },
+      // {
+      //   source: "/api/:path*",
+      //   destination: `${apiInternalUrl}/:path*`,
+      // },
     ];
   },
 };
