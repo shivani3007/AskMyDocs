@@ -10,6 +10,7 @@ import {
 import { checkDb, closeDb } from "./db/pool";
 import { errorHandler, notFound } from "./middleware/error";
 import { authRouter } from "./modules/auth/auth.routes";
+import { chatRouter } from "./modules/chat/chat.routes";
 import { documentsRouter } from "./modules/documents/documents.routes";
 import { listProcessingDocumentIds } from "./modules/documents/documents.repository";
 import {
@@ -46,7 +47,7 @@ app.get("/health", async (_req, res) => {
  
 app.use("/auth", authRouter);
 app.use("/documents", documentsRouter);
-// app.use("/chat", chatRouter);
+app.use("/chat", chatRouter);
  
 app.use(notFound);
 app.use(errorHandler);

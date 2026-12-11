@@ -37,7 +37,7 @@ export function createTextGenerator(options: GeneratorOptions) {
         options.clientFactory?.(options.apiKey) ??
         getGeminiClient();
       const response = await client.models.generateContent({
-        model: env.GEMINI_MODEL,
+        model: env.GEMINI_CHAT_MODEL,
         contents: prompt,
       });
 

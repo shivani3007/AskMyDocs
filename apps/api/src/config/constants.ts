@@ -62,6 +62,8 @@ export const MIN_EXTRACTED_CHARS = 20;
 export const INSPECT_PREVIEW_CHUNKS = 3;
 /** Maximum characters displayed for each preview chunk. */
 export const INSPECT_PREVIEW_CHARS = 200;
+/** Maximum chunk characters displayed by the retrieval inspection script. */
+export const INSPECT_RETRIEVAL_PREVIEW_CHARS = 150;
 
 /** Vertical tolerance used to group PDF text items into lines. */
 export const PDF_LINE_Y_TOLERANCE = 2.5;
@@ -95,3 +97,32 @@ export const INGESTION_SHUTDOWN_TIMEOUT_MS = 10_000;
 export const STORAGE_REMOVE_MAX_ATTEMPTS = 3;
 /** Delay between attempts to remove a deleted document's stored file. */
 export const STORAGE_REMOVE_RETRY_DELAY_MS = 200;
+/** Maximum accepted question length. */
+export const QUESTION_MAX_LENGTH = 2000;
+/** Maximum conversation title length. */
+export const CONVERSATION_TITLE_MAX_LENGTH = 80;
+/** Maximum vector candidates retrieved before hybrid ranking. */
+export const RETRIEVAL_VECTOR_CANDIDATES = 20;
+/** Maximum keyword candidates retrieved before hybrid ranking. */
+export const RETRIEVAL_KEYWORD_CANDIDATES = 20;
+/** Maximum number of chunks returned to the chat service. */
+export const RETRIEVAL_FINAL_K = 8;
+/** Reciprocal rank fusion smoothing constant. */
+export const RRF_K = 60;
+/** Starting vector similarity cutoff; tune with scripts/inspect-retrieval.ts. */
+export const MIN_VECTOR_SIMILARITY = 0.5;
+/** HNSW search breadth used for vector retrieval. */
+export const HNSW_EF_SEARCH = 100;
+/** Maximum citation excerpt length. */
+export const CITATION_SNIPPET_CHARS = 240;
+/** Number of prior messages included in a chat prompt. */
+export const CHAT_HISTORY_MESSAGES = 6;
+/** Maximum characters retained from each prior message. */
+export const CHAT_HISTORY_MESSAGE_MAX_LENGTH = 2000;
+/** Maximum wait for a Gemini chat completion request. */
+export const LLM_REQUEST_TIMEOUT_MS = 60_000;
+/** Low sampling temperature for document-grounded answers. */
+export const LLM_TEMPERATURE = 0.1;
+/** User-safe response when retrieved documents do not answer the question. */
+export const NO_ANSWER_MESSAGE =
+  "I couldn't find the answer to that in your documents.";

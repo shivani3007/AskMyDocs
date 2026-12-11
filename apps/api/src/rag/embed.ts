@@ -6,6 +6,8 @@ import { env } from "../config/env";
 import { IngestionError } from "./errors";
 import { getGeminiClient, logGeminiProviderError } from "./gemini.client";
 
+export type EmbeddingTaskType = "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY";
+
 interface EmbeddingResponse {
   embeddings?: Array<{ values?: number[] }> | null;
 }
@@ -35,7 +37,10 @@ const UNEXPECTED_DATA_MESSAGE = "Embedding service returned unexpected data";
 export function createEmbedder(options: EmbedderOptions) {
   let client: EmbeddingClient | undefined;
 
-  return async function embedTexts(texts: string[]): Promise<number[][]> {
+  return async function embedTexts(
+    texts: string[],
+    taskType: EmbeddingTaskType = "RETRIEVAL_DOCUMENT"
+  ): Promise<number[][]> {
     if (!options.apiKey) {
       throw new IngestionError("Embedding service is not configured");
     }
@@ -56,7 +61,7 @@ export function createEmbedder(options: EmbedderOptions) {
           contents: batch,
           config: {
             outputDimensionality: EMBEDDING_DIMENSIONS,
-            taskType: "RETRIEVAL_DOCUMENT",
+            taskType,
           },
         });
 
@@ -105,3 +110,11 @@ export const embedTexts = createEmbedder({
   apiKey: env.GEMINI_API_KEY,
   clientFactory: () => getGeminiClient(),
 });
+
+export async function embedQuery(text: string): Promise<number[]> {
+  const [embedding] = await embedTexts([text], "RETRIEVAL_QUERY");
+  if (!embedding) {
+    throw new IngestionError("Embedding service returned unexpected data");
+  }
+  return embedding;
+}
