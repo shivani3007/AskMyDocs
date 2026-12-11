@@ -12,10 +12,8 @@
   },
   "rewrites": [
     { "source": "/health", "destination": { "service": "api" } },
-    {
-      "source": "/api/:path*",
-      "destination": { "service": "api", "path": "/:path*" }
-    },
+    { "source": "/api", "destination": { "service": "api" } },
+    { "source": "/api/:path*", "destination": { "service": "api" } },
     { "source": "/(.*)", "destination": { "service": "web" } }
   ]
 }

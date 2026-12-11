@@ -44,30 +44,37 @@ app.get("/health", async (_req, res) => {
     });
   }
 });
- 
-app.use((req, res, next) => {
+
+// Temporary debug logger: remove once everything works on Vercel
+app.use((req, _res, next) => {
   console.log("INCOMING:", req.method, req.originalUrl, req.url);
   next();
 });
-app.use("/auth", authRouter);
-app.use("/documents", documentsRouter);
-app.use("/chat", chatRouter);
- 
+
+// FIX: mount the routers on `routes`, not on `app`
+const routes = express.Router();
+routes.use("/auth", authRouter);
+routes.use("/documents", documentsRouter);
+routes.use("/chat", chatRouter);
+
+app.use("/api", routes); // Vercel: /api/auth/login
+app.use("/", routes);    // Local: Next proxy strips /api -> /auth/login
+
 app.use(notFound);
 app.use(errorHandler);
- 
-// ---------- Start + graceful shutdown ----------
+
+// ---------- Start + graceful shutdown (local only) ----------
 async function main() {
   await checkDb(); // fail at startup if the DB or pgvector is not ready
   const processingDocumentIds = await listProcessingDocumentIds();
   for (const documentId of processingDocumentIds) {
     enqueueIngestion(documentId);
   }
- 
+
   const server = app.listen(env.PORT, () => {
     console.log(`API listening on http://localhost:${env.PORT}`);
   });
- 
+
   const shutdown = async (signal: string) => {
     console.log(`${signal} received, shutting down...`);
     server.close(async () => {
@@ -79,8 +86,15 @@ async function main() {
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
 }
- 
-main().catch((err) => {
-  console.error("Failed to start:", err);
-  process.exit(1);
-});
+
+// FIX: Vercel imports the exported app and handles requests itself,
+// so only start our own server when running locally.
+if (!process.env.VERCEL) {
+  main().catch((err) => {
+    console.error("Failed to start:", err);
+    process.exit(1);
+  });
+}
+
+// FIX: Vercel needs the app as the default export
+export default app;

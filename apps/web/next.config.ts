@@ -25,21 +25,23 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  async rewrites() {
-    // On Vercel, vercel.json routes /api/* to the Express service.
-    if (process.env.VERCEL) return [];
+async rewrites() {
+  // Local dev: proxy /api/* to the Express server (strips the /api prefix).
+  // Production/Vercel: vercel.json routes /api/* to the Express service,
+  // so no proxy here (a proxy back to our own domain causes 508 loops).
+  const apiInternalUrl =
+    process.env.API_INTERNAL_URL ??
+    (process.env.NODE_ENV === "development" ? "http://localhost:4000" : undefined);
 
-    const apiInternalUrl = (
-      process.env.API_INTERNAL_URL ?? "http://localhost:4000"
-    ).replace(/\/$/, "");
+  if (!apiInternalUrl) return [];
 
-    return [
-      // {
-      //   source: "/api/:path*",
-      //   destination: `${apiInternalUrl}/:path*`,
-      // },
-    ];
-  },
+  return [
+    {
+      source: "/api/:path*",
+      destination: `${apiInternalUrl.replace(/\/$/, "")}/:path*`,
+    },
+  ];
+},
 };
 
 export default nextConfig;
