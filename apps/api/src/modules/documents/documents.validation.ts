@@ -5,6 +5,7 @@ import {
   HTTP_STATUS,
 } from "../../config/constants";
 import { AppError } from "../../utils/AppError";
+import { inspectDocx } from "../../rag/docxCheck";
 
 type AllowedExtension = keyof typeof ALLOWED_UPLOAD_TYPES;
 
@@ -22,9 +23,22 @@ export function validateUpload(
 
   const ext = path.extname(safeName).toLowerCase();
   if (!isAllowedExtension(ext)) {
+    if (ext === ".doc" || ext === ".docm") {
+      try {
+        inspectDocx(file.buffer);
+      } catch (error) {
+        if (
+          !(error instanceof AppError) ||
+          error.message !== "File content does not match its type"
+        ) {
+          throw error;
+        }
+      }
+    }
+
     throw new AppError(
       HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE,
-      "Unsupported file type. Allowed: PDF, TXT, MD"
+      "Unsupported file type. Allowed: PDF, DOCX, TXT, MD"
     );
   }
 
@@ -37,6 +51,11 @@ export function validateUpload(
         "File content does not match its type"
       );
     }
+    return { mimeType, ext };
+  }
+
+  if (ext === ".docx") {
+    inspectDocx(file.buffer);
     return { mimeType, ext };
   }
 

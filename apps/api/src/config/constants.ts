@@ -29,9 +29,17 @@ export const HTTP_STATUS = {
 
 export const ALLOWED_UPLOAD_TYPES = {
   ".pdf": "application/pdf",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   ".txt": "text/plain",
   ".md": "text/markdown",
 } as const;
+
+/** Maximum declared uncompressed size of a DOCX archive, in mebibytes. */
+export const DOCX_MAX_UNCOMPRESSED_MB = 100;
+/** Maximum number of entries accepted in a DOCX archive. */
+export const DOCX_MAX_ENTRIES = 2000;
+/** Maximum HTML output size accepted from DOCX conversion. */
+export const DOCX_MAX_TEXT_CHARS = 5_000_000;
 
 export const FILENAME_MAX_LENGTH = 255;
 

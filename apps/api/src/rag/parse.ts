@@ -11,6 +11,7 @@ import {
   PDF_TABLE_MIN_ROWS,
 } from "../config/constants";
 import { IngestionError } from "./errors";
+import { parseDocx } from "./docx";
 import { Block, ParsedDocument } from "./types";
 
 const PDF_READ_ERROR =
@@ -386,6 +387,13 @@ export async function parseDocument(
 ): Promise<ParsedDocument> {
   if (mimeType === "application/pdf") {
     return parsePdf(buffer);
+  }
+
+  if (
+    mimeType ===
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ) {
+    return parseDocx(buffer);
   }
 
   if (mimeType === "text/plain") {

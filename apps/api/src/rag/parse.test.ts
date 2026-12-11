@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ALLOWED_UPLOAD_TYPES } from "../config/constants";
 import { IngestionError } from "./errors";
 import { parseDocument } from "./parse";
 
@@ -62,5 +63,14 @@ test("unsupported MIME types raise an ingestion error", async () => {
   await assert.rejects(
     parseDocument(Buffer.from("data"), "application/octet-stream"),
     IngestionError
+  );
+});
+
+test("DOCX MIME type routes through the Word parser", async () => {
+  await assert.rejects(
+    parseDocument(Buffer.from("not a DOCX"), ALLOWED_UPLOAD_TYPES[".docx"]),
+    (error: unknown) =>
+      error instanceof IngestionError &&
+      error.message === "Could not read this Word document (it may be corrupted)"
   );
 });
