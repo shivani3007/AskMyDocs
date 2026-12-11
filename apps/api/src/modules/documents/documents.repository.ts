@@ -63,7 +63,8 @@ export async function findActiveByFilename(
     `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.content_hash,
             d.version, d.status, d.created_at, d.is_active, d.error_message,
             d.page_count,
-            (SELECT COUNT(*)::int FROM chunks c WHERE c.document_id = d.id) AS chunk_count
+            (SELECT COUNT(*)::int FROM chunks c
+             WHERE c.document_id = d.id AND c.user_id = d.user_id) AS chunk_count
      FROM documents d
      WHERE d.user_id = $1 AND d.filename = $2 AND d.is_active = TRUE
      LIMIT 1`,
@@ -264,7 +265,8 @@ export async function listActiveForUser(
   const result = await query<DocumentListRow>(
     `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.version,
             d.is_active, d.status, d.error_message, d.page_count, d.created_at,
-            (SELECT COUNT(*)::int FROM chunks c WHERE c.document_id = d.id) AS chunk_count
+            (SELECT COUNT(*)::int FROM chunks c
+             WHERE c.document_id = d.id AND c.user_id = d.user_id) AS chunk_count
      FROM documents d
      WHERE d.user_id = $1 AND d.is_active = TRUE
      ORDER BY d.created_at DESC, d.id DESC
@@ -291,7 +293,8 @@ export async function findByIdForUser(
   const result = await query<DocumentListRow>(
     `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.version,
             d.is_active, d.status, d.error_message, d.page_count, d.created_at,
-            (SELECT COUNT(*)::int FROM chunks c WHERE c.document_id = d.id) AS chunk_count
+            (SELECT COUNT(*)::int FROM chunks c
+             WHERE c.document_id = d.id AND c.user_id = d.user_id) AS chunk_count
      FROM documents d
      WHERE d.id = $1 AND d.user_id = $2
      LIMIT 1`,

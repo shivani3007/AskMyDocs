@@ -1,6 +1,6 @@
 "use client";
 
-import { DocumentRow } from "@/components/DocumentRow";
+import { DocumentRow } from "@/components/documents/DocumentRow";
 import type { Document } from "@/lib/types";
 
 type DocumentListProps = {

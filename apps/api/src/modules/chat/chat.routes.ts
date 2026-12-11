@@ -1,5 +1,6 @@
-import { RequestHandler, Router } from "express";
+import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
+import { privateResponse } from "../../middleware/privateResponse";
 import { validate } from "../../middleware/validate";
 import {
   chatController,
@@ -15,12 +16,7 @@ import {
 
 export const chatRouter = Router();
 
-const noStore: RequestHandler = (_req, res, next) => {
-  res.setHeader("Cache-Control", "no-store");
-  next();
-};
-
-chatRouter.use(noStore);
+chatRouter.use(privateResponse);
 chatRouter.use(requireAuth);
 chatRouter.get(
   "/conversations",

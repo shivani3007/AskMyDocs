@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { ApiError, login, signup } from "@/lib/api";
 import { safeRedirectPath } from "@/lib/redirect";
@@ -21,7 +20,6 @@ const inputClassName =
   "mt-2 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-600 focus:ring-4 focus:ring-indigo-100";
 
 export function AuthForm({ mode, nextPath }: AuthFormProps) {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -48,12 +46,15 @@ export function AuthForm({ mode, nextPath }: AuthFormProps) {
       if (isSignup) {
         await signup(email.trim(), password);
         await login(email.trim(), password);
-        router.replace("/documents");
+        window.location.assign(
+          new URL("/documents", window.location.origin).href,
+        );
       } else {
         await login(email.trim(), password);
-        router.replace(safeRedirectPath(nextPath));
+        window.location.assign(
+          new URL(safeRedirectPath(nextPath), window.location.origin).href,
+        );
       }
-      router.refresh();
     } catch (error) {
       if (error instanceof ApiError) {
         setFieldErrors(error.fieldErrors);

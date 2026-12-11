@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { DocumentsManager } from "@/components/DocumentsManager";
-import { DocumentsSkeleton } from "@/components/DocumentsSkeleton";
+import { DocumentsSkeleton } from "@/components/documents/DocumentsSkeleton";
+import { UserScopedDocumentsManager } from "@/components/documents/UserScopedDocumentsManager";
 
 export default function DocumentsPage() {
   return (
@@ -11,7 +11,7 @@ export default function DocumentsPage() {
       </p>
       <div className="pt-4">
         <Suspense fallback={<DocumentsSkeleton />}>
-          <DocumentsManager />
+          <UserScopedDocumentsManager />
         </Suspense>
       </div>
     </section>

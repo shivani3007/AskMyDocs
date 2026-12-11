@@ -7,7 +7,8 @@ async function RedirectAuthenticatedUser({
 }: {
   children: ReactNode;
 }) {
-  if (await getServerUser()) {
+  const result = await getServerUser();
+  if (result.status === "authenticated") {
     redirect("/documents");
   }
 

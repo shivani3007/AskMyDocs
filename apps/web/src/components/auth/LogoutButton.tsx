@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ApiError, logout } from "@/lib/api";
 
 export function LogoutButton() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -18,15 +16,14 @@ export function LogoutButton() {
     setErrorMessage("");
     try {
       await logout();
-      router.replace("/login");
-      router.refresh();
     } catch (error) {
       setErrorMessage(
         error instanceof ApiError
           ? error.message
           : "Something went wrong. Please try again.",
       );
-      setPending(false);
+    } finally {
+      window.location.assign(new URL("/login", window.location.origin).href);
     }
   }
 

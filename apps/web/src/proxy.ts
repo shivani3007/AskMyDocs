@@ -14,7 +14,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/documents") && !hasAccessToken) {
+  const isProtectedAppPath =
+    pathname === "/documents" ||
+    pathname.startsWith("/documents/") ||
+    pathname === "/chat" ||
+    pathname.startsWith("/chat/");
+
+  if (isProtectedAppPath && !hasAccessToken) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set(
       "next",
@@ -30,6 +36,7 @@ export const config = {
   matcher: [
     "/api/:path*", // Apply the configured request-body limit to upload rewrites.
     "/documents/:path*",
+    "/chat/:path*",
     "/login",
     "/signup",
   ],

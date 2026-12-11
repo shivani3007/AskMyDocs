@@ -1,5 +1,6 @@
-import { RequestHandler, Router } from "express";
+import { Router } from "express";
 import { requireAuth } from "../../middleware/auth";
+import { privateResponse } from "../../middleware/privateResponse";
 import { uploadSingleFile } from "../../middleware/upload";
 import { validate } from "../../middleware/validate";
 import {
@@ -15,14 +16,8 @@ import {
 } from "./documents.schema";
 
 export const documentsRouter = Router();
-const noStore: RequestHandler = (req, res, next) => {
-  if (req.method === "GET") {
-    res.setHeader("Cache-Control", "no-store");
-  }
-  next();
-};
 
-documentsRouter.use(noStore);
+documentsRouter.use(privateResponse);
 documentsRouter.use(requireAuth);
 documentsRouter.get(
   "/",

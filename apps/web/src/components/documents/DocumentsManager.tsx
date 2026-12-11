@@ -14,8 +14,8 @@ import {
   POLL_INTERVAL_MS,
 } from "@/lib/constants";
 import type { Document, UploadResponse } from "@/lib/types";
-import { DocumentList } from "@/components/DocumentList";
-import { UploadBox } from "@/components/UploadBox";
+import { DocumentList } from "@/components/documents/DocumentList";
+import { UploadBox } from "@/components/documents/UploadBox";
 
 type ManagerState = {
   documents: Document[];
@@ -84,6 +84,7 @@ export function DocumentsManager() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [connectionProblem, setConnectionProblem] = useState(false);
   const [announcement, setAnnouncement] = useState("");
+  const [deletedChatsNotice, setDeletedChatsNotice] = useState("");
   const documentsRef = useRef<Document[]>([]);
   const loadedLimitRef = useRef(LIST_PAGE_SIZE);
   const listRequestSequenceRef = useRef(0);
@@ -222,7 +223,14 @@ export function DocumentsManager() {
 
   const handleDelete = useCallback(
     async (document: Document) => {
-      await deleteDocument(document.id);
+      const response = await deleteDocument(document.id);
+      setDeletedChatsNotice(
+        response.deletedConversations > 0
+          ? `Also deleted ${response.deletedConversations} ${
+              response.deletedConversations === 1 ? "chat" : "chats"
+            } that used this document.`
+          : "",
+      );
       replaceDocuments(
         documentsRef.current.filter((current) => current.id !== document.id),
       );
@@ -379,6 +387,24 @@ export function DocumentsManager() {
   return (
     <div className="space-y-6">
       <UploadBox onUploaded={handleUploadComplete} />
+
+      {deletedChatsNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950"
+        >
+          <p>{deletedChatsNotice}</p>
+          <button
+            type="button"
+            aria-label="Dismiss deleted chats notice"
+            className="shrink-0 rounded font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800"
+            onClick={() => setDeletedChatsNotice("")}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {connectionProblem && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
