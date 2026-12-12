@@ -19,7 +19,7 @@ const schema = z.object({
 
   // File storage + upload limits
   STORAGE_DIR: z.string().default("./uploads"),
-  MAX_UPLOAD_MB: z.coerce.number().default(25),
+  MAX_UPLOAD_MB: z.coerce.number().default(4),
   GEMINI_EMBEDDING_MODEL: z.string().default("gemini-embedding-001"),
   GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
   GEMINI_CHAT_MODEL: z.string().default("gemini-3.5-flash-lite"),

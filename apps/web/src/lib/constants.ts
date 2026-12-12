@@ -1,7 +1,7 @@
 // Poll processing documents every three seconds.
 export const POLL_INTERVAL_MS = 3000;
 // Must match the API's MAX_UPLOAD_MB.
-export const MAX_UPLOAD_MB = 25;
+export const MAX_UPLOAD_MB = 4;
 // Keep supported suffixes aligned with the API's document validation.
 export const ALLOWED_EXTENSIONS = [".pdf", ".docx", ".txt", ".md"] as const;
 // Number of documents requested for each page.
