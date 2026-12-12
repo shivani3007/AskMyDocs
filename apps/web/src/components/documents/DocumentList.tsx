@@ -7,12 +7,18 @@ type DocumentListProps = {
   documents: Document[];
   onRetry: (document: Document) => Promise<void>;
   onRequestDelete: (document: Document) => void;
+  onOriginal: (document: Document, trigger: HTMLButtonElement) => void;
+  onDeleteConfirmation: () => void;
+  interactionVersion: number;
 };
 
 export function DocumentList({
   documents,
   onRetry,
   onRequestDelete,
+  onOriginal,
+  onDeleteConfirmation,
+  interactionVersion
 }: DocumentListProps) {
   return (
     <div className="w-full">
@@ -59,6 +65,9 @@ export function DocumentList({
               document={document}
               onRetry={onRetry}
               onRequestDelete={onRequestDelete}
+              onOriginal={onOriginal}
+              onDeleteConfirmation={onDeleteConfirmation}
+              interactionVersion={interactionVersion}
             />
           ))}
         </tbody>
