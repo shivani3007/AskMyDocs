@@ -212,7 +212,38 @@ export async function deleteDocument(
   };
 }
 
-export function uploadDocument(file: File): Promise<UploadResponse> {
+export async function uploadDocument(file: File): Promise<UploadResponse> {
+  const uploadSession = await apiFetch<
+    | { provider: "disk" }
+    | {
+        provider: "vercel-blob";
+        storageKey: string;
+        contentType: string;
+      }
+  >("/documents/upload-session", {
+    method: "POST",
+    body: { filename: file.name, sizeBytes: file.size },
+    redirectOnUnauthorized: true,
+  });
+
+  if (uploadSession.provider === "vercel-blob") {
+    const { uploadPresigned } = await import("@vercel/blob/client");
+    await uploadPresigned(uploadSession.storageKey, file, {
+      access: "private",
+      contentType: uploadSession.contentType,
+      handleUploadUrl: "/api/documents/blob-upload",
+    });
+
+    return apiFetch<UploadResponse>("/documents/upload-complete", {
+      method: "POST",
+      body: {
+        filename: file.name,
+        storageKey: uploadSession.storageKey,
+      },
+      redirectOnUnauthorized: true,
+    });
+  }
+
   const formData = new FormData();
   formData.append("file", file);
 

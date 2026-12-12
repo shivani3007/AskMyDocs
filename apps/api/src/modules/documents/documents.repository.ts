@@ -28,6 +28,10 @@ export interface DocumentListRow extends DocumentRow {
   chunk_count: number | string;
 }
 
+interface DocumentWithStorageKey extends DocumentListRow {
+  storage_key: string;
+}
+
 export interface IngestionDocumentRow {
   id: string;
   user_id: string;
@@ -58,9 +62,9 @@ export interface DeletedDocuments {
 export async function findActiveByFilename(
   userId: string,
   filename: string
-): Promise<DocumentListRow | null> {
-  const result = await query<DocumentListRow>(
-    `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.content_hash,
+): Promise<DocumentWithStorageKey | null> {
+  const result = await query<DocumentWithStorageKey>(
+    `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.storage_key, d.content_hash,
             d.version, d.status, d.created_at, d.is_active, d.error_message,
             d.page_count,
             (SELECT COUNT(*)::int FROM chunks c
@@ -69,6 +73,24 @@ export async function findActiveByFilename(
      WHERE d.user_id = $1 AND d.filename = $2 AND d.is_active = TRUE
      LIMIT 1`,
     [userId, filename]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function findByStorageKeyForUser(
+  userId: string,
+  storageKey: string
+): Promise<DocumentWithStorageKey | null> {
+  const result = await query<DocumentWithStorageKey>(
+    `SELECT d.id, d.filename, d.mime_type, d.size_bytes, d.storage_key,
+            d.content_hash, d.version, d.status, d.created_at, d.is_active,
+            d.error_message, d.page_count,
+            (SELECT COUNT(*)::int FROM chunks c
+             WHERE c.document_id = d.id AND c.user_id = d.user_id) AS chunk_count
+     FROM documents d
+     WHERE d.user_id = $1 AND d.storage_key = $2
+     LIMIT 1`,
+    [userId, storageKey]
   );
   return result.rows[0] ?? null;
 }

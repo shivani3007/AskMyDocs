@@ -22,11 +22,29 @@ export const documentIdParamSchema = z.object({
   id: z.string().pipe(z.uuid({ error: "Invalid document id" })),
 });
 
+export const uploadSessionSchema = z.object({
+  filename: z.string().min(1).max(1024),
+  sizeBytes: z.number().int().positive(),
+});
+
+export const uploadCompleteSchema = z.object({
+  filename: z.string().min(1).max(1024),
+  storageKey: z.string().min(1).max(512),
+});
+
 export type ListQuery = z.infer<typeof listQuerySchema>;
 export type DocumentIdParams = z.infer<typeof documentIdParamSchema>;
+export type UploadSessionInput = z.infer<typeof uploadSessionSchema>;
+export type UploadCompleteInput = z.infer<typeof uploadCompleteSchema>;
 
-export function sanitizeFilename(original: string): string {
-  const decoded = Buffer.from(original, "latin1").toString("utf8");
+export function sanitizeFilename(
+  original: string,
+  encoding: "latin1" | "utf8" = "latin1"
+): string {
+  const decoded =
+    encoding === "latin1"
+      ? Buffer.from(original, "latin1").toString("utf8")
+      : original;
   const filename = path.posix
     .basename(decoded.replace(/\\/g, "/"))
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")

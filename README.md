@@ -2,8 +2,7 @@
 
 Starter project for the ViralLens take-home: a private document Q&A application
 with answers grounded in uploaded files and citations. The web app includes
-signup, login, and protected-route scaffolding. Document upload and Q&A features
-will be added later.
+signup, login, document upload, and protected chat.
 
 ## Stack
 
@@ -43,8 +42,17 @@ npm run dev
 ```
 
 The API reads `DATABASE_URL` from the root `.env`. Set `API_INTERNAL_URL` to
-`http://localhost:4000` when running the web app outside Docker. Document
-upload and Q&A features will be added in later steps.
+`http://localhost:4000` when running the web app outside Docker. Local document
+uploads use the API's disk storage at `STORAGE_DIR` (default `./uploads`).
+
+## Vercel document storage
+
+Create a **Private** Vercel Blob store and connect it to the Vercel deployment
+that runs the API service. Vercel supplies the Blob credentials to the service.
+When the API runs on Vercel, the browser uploads files directly to Blob using a
+short-lived, owner-scoped upload URL; the API then reads, validates, and records
+the file. Local development continues to use disk storage and does not require
+Blob credentials.
 
 ## Project layout
 

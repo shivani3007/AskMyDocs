@@ -1,25 +1,41 @@
 import { createHash, randomUUID } from "crypto";
+import path from "path";
+import { BlobNotFoundError } from "@vercel/blob";
+import { env } from "../../config/env";
 import { sanitizeFilename } from "./documents.schema";
 import { validateUpload } from "./documents.validation";
 import {
   countActiveForUser,
   DocumentRow,
   deleteAllVersions,
+  findByStorageKeyForUser,
   findByIdForUser,
   findActiveByFilename,
   listActiveForUser,
   resetFailedToProcessing,
   createVersion,
 } from "./documents.repository";
-import { storage } from "../../storage";
+import { isVercelBlobEnabled, storage } from "../../storage";
 import { enqueueIngestion } from "./ingestion.queue";
 import { AppError } from "../../utils/AppError";
 import {
+  ALLOWED_UPLOAD_TYPES,
   HTTP_STATUS,
   STORAGE_REMOVE_MAX_ATTEMPTS,
   STORAGE_REMOVE_RETRY_DELAY_MS,
 } from "../../config/constants";
 import type { ListQuery } from "./documents.schema";
+
+type UploadFile = Pick<Express.Multer.File, "originalname" | "buffer">;
+type AllowedExtension = keyof typeof ALLOWED_UPLOAD_TYPES;
+
+const MAX_UPLOAD_BYTES = env.MAX_UPLOAD_MB * 1024 * 1024;
+const UUID_FILENAME_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isAllowedExtension(extension: string): extension is AllowedExtension {
+  return Object.hasOwn(ALLOWED_UPLOAD_TYPES, extension);
+}
 
 interface DeleteDocumentDependencies {
   deleteVersions: typeof deleteAllVersions;
@@ -68,11 +84,177 @@ export function toPublicDocument(row: DocumentRow): PublicDocument {
   };
 }
 
+function getUploadMetadata(
+  filename: string,
+  sizeBytes: number,
+  encoding: "latin1" | "utf8" = "latin1"
+): {
+  safeName: string;
+  ext: AllowedExtension;
+  mimeType: string;
+} {
+  const safeName = sanitizeFilename(filename, encoding);
+  const ext = path.extname(safeName).toLowerCase();
+  if (!isAllowedExtension(ext)) {
+    throw new AppError(
+      HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE,
+      "Unsupported file type. Allowed: PDF, DOCX, TXT, MD"
+    );
+  }
+  if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0) {
+    throw new AppError(HTTP_STATUS.BAD_REQUEST, "File is empty");
+  }
+  if (sizeBytes > MAX_UPLOAD_BYTES) {
+    throw new AppError(
+      HTTP_STATUS.PAYLOAD_TOO_LARGE,
+      `File too large (max ${env.MAX_UPLOAD_MB} MB)`
+    );
+  }
+
+  return {
+    safeName,
+    ext,
+    mimeType: ALLOWED_UPLOAD_TYPES[ext],
+  };
+}
+
+export function isOwnedBlobStorageKey(
+  userId: string,
+  storageKey: string
+): boolean {
+  const [ownerId, storedFilename, ...extraSegments] = storageKey.split("/");
+  if (
+    ownerId !== userId ||
+    !storedFilename ||
+    extraSegments.length > 0
+  ) {
+    return false;
+  }
+
+  const ext = path.extname(storedFilename).toLowerCase();
+  const id = storedFilename.slice(0, -ext.length);
+  return (
+    UUID_FILENAME_PATTERN.test(id) &&
+    isAllowedExtension(ext)
+  );
+}
+
+export function createDocumentUploadSession(
+  userId: string,
+  filename: string,
+  sizeBytes: number
+):
+  | { provider: "disk" }
+  | { provider: "vercel-blob"; storageKey: string; contentType: string } {
+  const { ext, mimeType } = getUploadMetadata(filename, sizeBytes, "utf8");
+  if (!isVercelBlobEnabled) {
+    return { provider: "disk" };
+  }
+
+  return {
+    provider: "vercel-blob",
+    storageKey: `${userId}/${randomUUID()}${ext}`,
+    contentType: mimeType,
+  };
+}
+
+export function getBlobUploadContentType(
+  userId: string,
+  storageKey: string
+): string {
+  if (!isOwnedBlobStorageKey(userId, storageKey)) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Upload not found");
+  }
+  const ext = path.extname(storageKey).toLowerCase();
+  if (!isAllowedExtension(ext)) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Upload not found");
+  }
+  return ALLOWED_UPLOAD_TYPES[ext];
+}
+
+async function removeAfterUploadFailure(storageKey: string): Promise<void> {
+  try {
+    await storage.remove(storageKey);
+  } catch (error) {
+    const errorType =
+      typeof error === "object" &&
+      error !== null &&
+      "constructor" in error &&
+      typeof error.constructor === "function"
+        ? error.constructor.name
+        : typeof error;
+    console.error("Failed to clean up an incomplete document upload", {
+      errorType,
+    });
+  }
+}
+
 export async function uploadDocument(
   userId: string,
-  file: Express.Multer.File
+  file: UploadFile
 ): Promise<{ document: PublicDocument; duplicate: boolean }> {
-  const safeName = sanitizeFilename(file.originalname);
+  return saveUploadedDocument(userId, file);
+}
+
+export async function uploadDocumentFromStorage(
+  userId: string,
+  storageKey: string,
+  filename: string
+): Promise<{ document: PublicDocument; duplicate: boolean }> {
+  if (!isVercelBlobEnabled || !isOwnedBlobStorageKey(userId, storageKey)) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Upload not found");
+  }
+
+  const existingUpload = await findByStorageKeyForUser(userId, storageKey);
+  if (existingUpload) {
+    return { document: toPublicDocument(existingUpload), duplicate: true };
+  }
+
+  let buffer: Buffer;
+  try {
+    buffer = await storage.read(storageKey);
+  } catch (error) {
+    if (error instanceof BlobNotFoundError) {
+      throw new AppError(HTTP_STATUS.NOT_FOUND, "Uploaded file not found");
+    }
+    throw error;
+  }
+
+  try {
+    const safeName = sanitizeFilename(filename, "utf8");
+    if (
+      path.extname(safeName).toLowerCase() !==
+      path.extname(storageKey).toLowerCase()
+    ) {
+      throw new AppError(
+        HTTP_STATUS.BAD_REQUEST,
+        "File name does not match upload"
+      );
+    }
+
+    return await saveUploadedDocument(
+      userId,
+      { originalname: safeName, buffer },
+      storageKey,
+      "utf8"
+    );
+  } catch (error) {
+    await removeAfterUploadFailure(storageKey);
+    throw error;
+  }
+}
+
+async function saveUploadedDocument(
+  userId: string,
+  file: UploadFile,
+  existingStorageKey?: string,
+  filenameEncoding: "latin1" | "utf8" = "latin1"
+): Promise<{ document: PublicDocument; duplicate: boolean }> {
+  const { safeName } = getUploadMetadata(
+    file.originalname,
+    file.buffer.length,
+    filenameEncoding
+  );
   const { mimeType, ext } = validateUpload(file, safeName);
   const contentHash = createHash("sha256").update(file.buffer).digest("hex");
   const existing = await findActiveByFilename(userId, safeName);
@@ -82,13 +264,18 @@ export async function uploadDocument(
     existing.content_hash === contentHash &&
     (existing.status === "processing" || existing.status === "ready")
   ) {
+    if (existingStorageKey && existing.storage_key !== existingStorageKey) {
+      await storage.remove(existingStorageKey);
+    }
     return { document: toPublicDocument(existing), duplicate: true };
   }
 
   const id = randomUUID();
-  const storageKey = `${userId}/${id}${ext}`;
+  const storageKey = existingStorageKey ?? `${userId}/${id}${ext}`;
 
-  await storage.save(storageKey, file.buffer);
+  if (!existingStorageKey) {
+    await storage.save(storageKey, file.buffer);
+  }
   let row: DocumentRow;
   try {
     row = await createVersion({
@@ -96,16 +283,12 @@ export async function uploadDocument(
       userId,
       filename: safeName,
       mimeType,
-      sizeBytes: file.size,
+      sizeBytes: file.buffer.length,
       storageKey,
       contentHash,
     });
   } catch (error) {
-    try {
-      await storage.remove(storageKey);
-    } catch {
-      // Preserve the database error if cleanup also fails.
-    }
+    await removeAfterUploadFailure(storageKey);
     throw error;
   }
 
