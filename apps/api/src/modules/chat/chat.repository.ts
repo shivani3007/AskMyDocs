@@ -17,6 +17,7 @@ export interface RecentMessageRow {
   id: string;
   role: "user" | "assistant";
   content: string;
+  answered: boolean | null;
   created_at: Date;
 }
 
@@ -117,9 +118,10 @@ export async function getRecentMessages(
   limit: number
 ): Promise<RecentMessageRow[]> {
   const result = await query<RecentMessageRow>(
-    `SELECT recent.id, recent.role, recent.content, recent.created_at
+    `SELECT recent.id, recent.role, recent.content, recent.answered,
+            recent.created_at
      FROM (
-       SELECT m.id, m.role, m.content, m.created_at
+       SELECT m.id, m.role, m.content, m.answered, m.created_at
        FROM messages m
        JOIN conversations c ON c.id = m.conversation_id
        WHERE m.conversation_id = $1 AND c.user_id = $2

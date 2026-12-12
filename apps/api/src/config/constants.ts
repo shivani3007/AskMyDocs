@@ -131,6 +131,18 @@ export const CHAT_HISTORY_MESSAGE_MAX_LENGTH = 2000;
 export const LLM_REQUEST_TIMEOUT_MS = 60_000;
 /** Low sampling temperature for document-grounded answers. */
 export const LLM_TEMPERATURE = 0.1;
+/** Number of prior user questions available to follow-up rewriting. */
+export const REWRITE_HISTORY_USER_QUESTIONS = 3;
+/** Maximum characters retained from the latest answered assistant message. */
+export const REWRITE_ASSISTANT_CHARS = 400;
+/** Maximum wait for a Gemini follow-up rewrite request. */
+export const REWRITE_TIMEOUT_MS = 8_000;
+/** Maximum output tokens for a standalone search query. */
+export const REWRITE_MAX_OUTPUT_TOKENS = 256;
+/** Keep it fast; this is a tiny task. */
+export const REWRITE_THINKING_LEVEL = "LOW" as const;
+/** Maximum attempts for a rewrite request; one disables retries. */
+export const REWRITE_HTTP_ATTEMPTS = 1;
 /** User-safe response when retrieved documents do not answer the question. */
 export const NO_ANSWER_MESSAGE =
   "I couldn't find the answer to that in your documents.";
