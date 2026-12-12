@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ApiError } from "@/lib/api";
 import { BYTES_PER_KILOBYTE, BYTES_PER_MEGABYTE } from "@/lib/constants";
 import type { Document } from "@/lib/types";
@@ -9,7 +9,7 @@ import { StatusBadge } from "@/components/documents/StatusBadge";
 type DocumentRowProps = {
   document: Document;
   onRetry: (document: Document) => Promise<void>;
-  onDelete: (document: Document) => Promise<void>;
+  onRequestDelete: (document: Document) => void;
 };
 
 function formatFileSize(sizeBytes: number): string {
@@ -49,57 +49,16 @@ function getErrorMessage(error: unknown): string {
 export function DocumentRow({
   document,
   onRetry,
-  onDelete,
+  onRequestDelete,
 }: DocumentRowProps) {
-  const [pendingAction, setPendingAction] = useState<
-    "retry" | "delete" | null
-  >(null);
+  const [pendingAction, setPendingAction] = useState<"retry" | null>(null);
   const [actionError, setActionError] = useState("");
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const deleteButtonRef = useRef<HTMLButtonElement>(null);
-  const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  const confirmationId = `delete-confirmation-${document.id}`;
-
-  const closeConfirmation = useCallback(() => {
-    setConfirmingDelete(false);
-    requestAnimationFrame(() => deleteButtonRef.current?.focus());
-  }, []);
-
-  useEffect(() => {
-    if (!confirmingDelete) {
-      return;
-    }
-
-    cancelButtonRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeConfirmation();
-      }
-    };
-
-    globalThis.document.addEventListener("keydown", handleKeyDown);
-    return () => globalThis.document.removeEventListener("keydown", handleKeyDown);
-  }, [closeConfirmation, confirmingDelete]);
 
   async function handleRetry() {
     setPendingAction("retry");
     setActionError("");
     try {
       await onRetry(document);
-    } catch (error) {
-      setActionError(getErrorMessage(error));
-    } finally {
-      setPendingAction(null);
-    }
-  }
-
-  async function handleDelete() {
-    setPendingAction("delete");
-    setActionError("");
-    try {
-      await onDelete(document);
-      setConfirmingDelete(false);
     } catch (error) {
       setActionError(getErrorMessage(error));
     } finally {
@@ -144,44 +103,6 @@ export function DocumentRow({
             </button>
           </div>
         )}
-        {confirmingDelete && (
-          <div
-            id={confirmationId}
-            role="group"
-            aria-labelledby={`${confirmationId}-label`}
-            className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3"
-          >
-            <p
-              id={`${confirmationId}-label`}
-              className="break-words text-sm text-rose-950"
-            >
-              Delete &apos;{document.filename}&apos;? This permanently removes
-              the file, all its versions, and any chats that used it. This
-              cannot be undone.
-            </p>
-            <div className="mt-3 flex flex-wrap justify-end gap-2">
-              <button
-                ref={cancelButtonRef}
-                type="button"
-                disabled={pendingAction !== null}
-                aria-label={`Cancel deleting ${document.filename}`}
-                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={closeConfirmation}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={pendingAction !== null}
-                aria-label={`Confirm delete ${document.filename}`}
-                className="rounded-lg bg-rose-700 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
-                onClick={handleDelete}
-              >
-                {pendingAction === "delete" ? "Deleting..." : "Delete"}
-              </button>
-            </div>
-          </div>
-        )}
       </td>
       <td className="flex items-center justify-between gap-3 border-t border-slate-100 py-2 text-sm text-slate-700 lg:table-cell lg:border-0 lg:px-4 lg:py-4">
         <span className="font-medium text-slate-500 lg:hidden">Size</span>
@@ -220,17 +141,11 @@ export function DocumentRow({
             </button>
           )}
           <button
-            ref={deleteButtonRef}
             type="button"
             disabled={pendingAction !== null}
             aria-label={`Delete ${document.filename}`}
-            aria-expanded={confirmingDelete}
-            aria-controls={confirmingDelete ? confirmationId : undefined}
             className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
-            onClick={() => {
-              setActionError("");
-              setConfirmingDelete(true);
-            }}
+            onClick={() => onRequestDelete(document)}
           >
             Delete
           </button>
