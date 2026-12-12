@@ -259,8 +259,11 @@ async function parsePdf(buffer: Buffer): Promise<ParsedDocument> {
   let destroyLoadingTask: (() => Promise<void>) | undefined;
 
   try {
-    const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.js");
-    const loadingTask = getDocument({
+    const pdfjs = await import("pdfjs-dist/legacy/build/pdf.js");
+    pdfjs.GlobalWorkerOptions.workerSrc = require.resolve(
+      "pdfjs-dist/legacy/build/pdf.worker.js"
+    );
+    const loadingTask = pdfjs.getDocument({
       data: new Uint8Array(buffer),
       isEvalSupported: false,
       useSystemFonts: true,
