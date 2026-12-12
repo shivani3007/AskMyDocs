@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api";
 import type { ConversationSummary } from "@/lib/types";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type ConversationSidebarProps = {
   conversations: ConversationSummary[];
@@ -52,15 +53,26 @@ export function ConversationSidebar({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const chatsButtonRef = useRef<HTMLButtonElement>(null);
+  const newChatButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const cancelButtonRef = useRef<HTMLButtonElement>(null);
-  const deleteButtonRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const closeDrawer = useCallback((returnFocus: boolean) => {
     setDrawerOpen(false);
     if (returnFocus) {
       requestAnimationFrame(() => chatsButtonRef.current?.focus());
     }
+  }, []);
+
+  const getDeleteFallbackTarget = useCallback(() => {
+    const chatsButton = chatsButtonRef.current;
+    if (chatsButton && chatsButton.getClientRects().length > 0) {
+      return chatsButton;
+    }
+
+    const newChatButton = newChatButtonRef.current;
+    return newChatButton && newChatButton.getClientRects().length > 0
+      ? newChatButton
+      : null;
   }, []);
 
   useEffect(() => {
@@ -72,27 +84,20 @@ export function ConversationSidebar({
   }, [drawerOpen]);
 
   useEffect(() => {
-    if (!drawerOpen && !confirmingId) {
+    if (!drawerOpen) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        event.preventDefault();
         if (confirmingId) {
-          const id = confirmingId;
-          setConfirmingId(null);
-          setDeleteError("");
-          requestAnimationFrame(() =>
-            deleteButtonRefs.current.get(id)?.focus(),
-          );
+          return;
         }
-        if (drawerOpen) {
-          closeDrawer(true);
-        }
+        event.preventDefault();
+        closeDrawer(true);
         return;
       }
-      if (drawerOpen && event.key === "Tab") {
+      if (!confirmingId && event.key === "Tab") {
         const focusableElements = panelRef.current?.querySelectorAll<
           HTMLButtonElement | HTMLAnchorElement
         >('a[href], button:not([disabled])');
@@ -120,18 +125,13 @@ export function ConversationSidebar({
     return () => globalThis.document.removeEventListener("keydown", handleKeyDown);
   }, [closeDrawer, confirmingId, drawerOpen]);
 
-  useEffect(() => {
-    if (confirmingId) {
-      requestAnimationFrame(() => cancelButtonRef.current?.focus());
-    }
-  }, [confirmingId]);
-
   async function handleDelete(id: string) {
     setDeletingId(id);
     setDeleteError("");
     try {
       await onDelete(id);
       setConfirmingId(null);
+      setDeleteError("");
       if (id === activeConversationId && drawerOpen) {
         closeDrawer(true);
       }
@@ -149,6 +149,7 @@ export function ConversationSidebar({
   function startNewChat() {
     closeDrawer(drawerOpen);
     setConfirmingId(null);
+    setDeleteError("");
     onNewChat();
   }
 
@@ -191,6 +192,7 @@ export function ConversationSidebar({
           <h2 className="text-base font-semibold text-slate-900">Chats</h2>
           <div className="flex items-center gap-2">
             <button
+              ref={newChatButtonRef}
               type="button"
               aria-label="Start a new chat"
               className="shrink-0 rounded-lg bg-indigo-700 px-3 py-2 text-sm font-semibold text-white hover:bg-indigo-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-800"
@@ -245,7 +247,6 @@ export function ConversationSidebar({
                 const title = getTitle(conversation);
                 const active = conversation.id === activeConversationId;
                 const date = getShortDate(conversation.lastMessageAt);
-                const confirmationId = `delete-chat-${conversation.id}`;
 
                 return (
                   <li
@@ -283,24 +284,8 @@ export function ConversationSidebar({
                         )}
                       </Link>
                       <button
-                        ref={(element) => {
-                          if (element) {
-                            deleteButtonRefs.current.set(
-                              conversation.id,
-                              element,
-                            );
-                          } else {
-                            deleteButtonRefs.current.delete(conversation.id);
-                          }
-                        }}
                         type="button"
                         aria-label={`Delete chat: ${title}`}
-                        aria-expanded={confirmingId === conversation.id}
-                        aria-controls={
-                          confirmingId === conversation.id
-                            ? confirmationId
-                            : undefined
-                        }
                         className="shrink-0 whitespace-nowrap rounded-md px-2 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800"
                         onClick={() => {
                           setDeleteError("");
@@ -310,57 +295,6 @@ export function ConversationSidebar({
                         Delete
                       </button>
                     </div>
-                    {confirmingId === conversation.id && (
-                      <div
-                        id={confirmationId}
-                        role="group"
-                        aria-label={`Confirm deleting ${title}`}
-                        className="mt-2 min-w-0 rounded-lg bg-rose-50 p-3"
-                      >
-                        <p className="break-words text-sm text-rose-950 [overflow-wrap:anywhere]">
-                          Delete this chat? This cannot be undone.
-                        </p>
-                        {deleteError && (
-                          <p
-                            role="alert"
-                            className="mt-2 break-words text-sm text-rose-900 [overflow-wrap:anywhere]"
-                          >
-                            {deleteError}
-                          </p>
-                        )}
-                        <div className="mt-3 flex flex-wrap justify-end gap-2">
-                          <button
-                            ref={cancelButtonRef}
-                            type="button"
-                            disabled={deletingId === conversation.id}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700 disabled:opacity-60"
-                            aria-label={`Cancel deleting chat: ${title}`}
-                            onClick={() => {
-                              setConfirmingId(null);
-                              setDeleteError("");
-                              requestAnimationFrame(() =>
-                                deleteButtonRefs.current
-                                  .get(conversation.id)
-                                  ?.focus(),
-                              );
-                            }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={deletingId === conversation.id}
-                            aria-label={`Confirm delete chat: ${title}`}
-                            className="rounded-lg bg-rose-700 px-2.5 py-1.5 text-sm font-semibold text-white hover:bg-rose-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
-                            onClick={() => void handleDelete(conversation.id)}
-                          >
-                            {deletingId === conversation.id
-                              ? "Deleting..."
-                              : "Delete"}
-                          </button>
-                        </div>
-                      </div>
-                    )}
                   </li>
                 );
               })}
@@ -378,6 +312,25 @@ export function ConversationSidebar({
           )}
         </div>
       </aside>
+      <ConfirmDialog
+        open={confirmingId !== null}
+        title="Delete this chat?"
+        description="This cannot be undone."
+        confirmLabel="Delete chat"
+        tone="danger"
+        pending={confirmingId !== null && deletingId === confirmingId}
+        errorMessage={deleteError || null}
+        fallbackFocusRef={getDeleteFallbackTarget}
+        onConfirm={() =>
+          confirmingId ? handleDelete(confirmingId) : undefined
+        }
+        onCancel={() => {
+          if (deletingId === null) {
+            setConfirmingId(null);
+            setDeleteError("");
+          }
+        }}
+      />
     </>
   );
 }

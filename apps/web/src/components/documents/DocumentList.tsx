@@ -6,19 +6,13 @@ import type { Document } from "@/lib/types";
 type DocumentListProps = {
   documents: Document[];
   onRetry: (document: Document) => Promise<void>;
-  onDelete: (document: Document) => Promise<void>;
-  onOriginal: (document: Document, trigger: HTMLButtonElement) => void;
-  onDeleteConfirmation: () => void;
-  interactionVersion: number;
+  onRequestDelete: (document: Document) => void;
 };
 
 export function DocumentList({
   documents,
   onRetry,
-  onDelete,
-  onOriginal,
-  onDeleteConfirmation,
-  interactionVersion,
+  onRequestDelete,
 }: DocumentListProps) {
   return (
     <div className="w-full">
@@ -64,10 +58,7 @@ export function DocumentList({
               key={document.id}
               document={document}
               onRetry={onRetry}
-              onDelete={onDelete}
-              onOriginal={onOriginal}
-              onDeleteConfirmation={onDeleteConfirmation}
-              interactionVersion={interactionVersion}
+              onRequestDelete={onRequestDelete}
             />
           ))}
         </tbody>

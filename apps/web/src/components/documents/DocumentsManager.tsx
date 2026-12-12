@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RefObject } from "react";
 import {
   ApiError,
   deleteDocument,
@@ -17,6 +18,7 @@ import type { Document, UploadResponse } from "@/lib/types";
 import { DocumentList } from "@/components/documents/DocumentList";
 import { OriginalDialog } from "@/components/documents/OriginalDialog";
 import { UploadBox } from "@/components/documents/UploadBox";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type ManagerState = {
   documents: Document[];
@@ -26,6 +28,20 @@ type ManagerState = {
 };
 
 type RefreshKind = "initial" | "background" | "poll";
+
+type DeleteDialogState = {
+  document: Document | null;
+  snapshot: Document | null;
+  pending: boolean;
+  error: string | null;
+};
+
+const CLOSED_DELETE_DIALOG: DeleteDialogState = {
+  document: null,
+  snapshot: null,
+  pending: false,
+  error: null,
+};
 
 function getErrorMessage(error: unknown): string {
   return error instanceof ApiError
@@ -75,7 +91,11 @@ function DocumentListSkeleton() {
   );
 }
 
-export function DocumentsManager() {
+export function DocumentsManager({
+  focusFallbackRef,
+}: {
+  focusFallbackRef: RefObject<HTMLHeadingElement | null>;
+}) {
   const [state, setState] = useState<ManagerState>({
     documents: [],
     total: 0,
@@ -86,19 +106,14 @@ export function DocumentsManager() {
   const [connectionProblem, setConnectionProblem] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [deletedChatsNotice, setDeletedChatsNotice] = useState("");
-  const [originalDocument, setOriginalDocument] = useState<Document | null>(
-    null,
-  );
-  const [originalTrigger, setOriginalTrigger] =
-    useState<HTMLElement | null>(null);
-  const [originalTitleSnapshot, setOriginalTitleSnapshot] = useState("");
-  const [originalOpenSequence, setOriginalOpenSequence] = useState(0);
-  const [interactionVersion, setInteractionVersion] = useState(0);
+  const [deleteDialog, setDeleteDialog] =
+    useState<DeleteDialogState>(CLOSED_DELETE_DIALOG);
   const documentsRef = useRef<Document[]>([]);
   const loadedLimitRef = useRef(LIST_PAGE_SIZE);
   const listRequestSequenceRef = useRef(0);
   const pollInFlightRef = useRef(false);
   const consecutivePollFailuresRef = useRef(0);
+  const dialogDocument = deleteDialog.document ?? deleteDialog.snapshot;
 
   const replaceDocuments = useCallback((documents: Document[]) => {
     const previousById = new Map(
@@ -230,46 +245,106 @@ export function DocumentsManager() {
     [replaceDocuments],
   );
 
-  const handleDelete = useCallback(
-    async (document: Document) => {
-      const response = await deleteDocument(document.id);
-      setDeletedChatsNotice(
-        response.deletedConversations > 0
-          ? `Also deleted ${response.deletedConversations} ${
-              response.deletedConversations === 1 ? "chat" : "chats"
-            } that used this document.`
-          : "",
+  const handleRequestDelete = useCallback((document: Document) => {
+    setDeleteDialog({
+      document,
+      snapshot: document,
+      pending: false,
+      error: null,
+    });
+  }, []);
+
+  const removeDocument = useCallback(
+    (documentId: string) => {
+      const currentDocuments = documentsRef.current;
+      const remainingDocuments = currentDocuments.filter(
+        (current) => current.id !== documentId,
       );
-      replaceDocuments(
-        documentsRef.current.filter((current) => current.id !== document.id),
-      );
+      if (remainingDocuments.length === currentDocuments.length) {
+        return;
+      }
+
+      replaceDocuments(remainingDocuments);
       setState((current) => ({
         ...current,
         total: Math.max(0, current.total - 1),
       }));
-      await refreshDocuments("background");
     },
-    [refreshDocuments, replaceDocuments],
+    [replaceDocuments],
   );
 
-  const handleOpenOriginal = useCallback(
-    (document: Document, trigger: HTMLButtonElement) => {
-      setInteractionVersion((version) => version + 1);
-      setOriginalOpenSequence((sequence) => sequence + 1);
-      setOriginalTrigger(trigger);
-      setOriginalTitleSnapshot(document.filename);
-      setOriginalDocument(document);
-    },
-    [],
-  );
+  const handleConfirmDelete = useCallback(async () => {
+    const document = deleteDialog.document;
+    if (!document || deleteDialog.pending) {
+      return;
+    }
 
-  const handleDeleteConfirmation = useCallback(() => {
-    setOriginalDocument(null);
-  }, []);
+    setDeleteDialog((current) =>
+      current.document?.id === document.id
+        ? { ...current, pending: true, error: null }
+        : current,
+    );
 
-  const handleCloseOriginal = useCallback(() => {
-    setOriginalDocument(null);
-  }, []);
+    let response: Awaited<ReturnType<typeof deleteDocument>> | undefined;
+    let deleteFailed = false;
+    let deleteFailure: unknown;
+    try {
+      response = await deleteDocument(document.id);
+    } catch (error) {
+      deleteFailed = true;
+      deleteFailure = error;
+    } finally {
+      if (
+        !deleteFailed ||
+        (deleteFailure instanceof ApiError && deleteFailure.status === 404)
+      ) {
+        setDeleteDialog((current) => ({
+          ...current,
+          document: null,
+          pending: false,
+          error: null,
+        }));
+      } else {
+        setDeleteDialog((current) =>
+          current.document?.id === document.id
+            ? { ...current, pending: false }
+            : current,
+        );
+      }
+    }
+
+    if (deleteFailed) {
+      if (deleteFailure instanceof ApiError && deleteFailure.status === 404) {
+        removeDocument(document.id);
+        await refreshDocuments("background");
+        setState((current) => ({
+          ...current,
+          error: "This document no longer exists",
+        }));
+      } else if (!(deleteFailure instanceof ApiError && deleteFailure.status === 401)) {
+        setDeleteDialog((current) =>
+          current.document?.id === document.id
+            ? { ...current, error: getErrorMessage(deleteFailure) }
+            : current,
+        );
+      }
+      return;
+    }
+
+    if (!response) {
+      return;
+    }
+
+    setDeletedChatsNotice(
+      response.deletedConversations > 0
+        ? `Also deleted ${response.deletedConversations} ${
+            response.deletedConversations === 1 ? "chat" : "chats"
+          } that used this document.`
+        : "",
+    );
+    removeDocument(document.id);
+    await refreshDocuments("background");
+  }, [deleteDialog, refreshDocuments, removeDocument]);
 
   async function handleLoadMore() {
     const offset = documentsRef.current.length;
@@ -472,10 +547,7 @@ export function DocumentsManager() {
               <DocumentList
                 documents={state.documents}
                 onRetry={handleRetry}
-                onDelete={handleDelete}
-                onOriginal={handleOpenOriginal}
-                onDeleteConfirmation={handleDeleteConfirmation}
-                interactionVersion={interactionVersion}
+                onRequestDelete={handleRequestDelete}
               />
             </div>
             <div className="flex flex-col items-start justify-between gap-3 text-sm text-slate-600 sm:flex-row sm:items-center">
@@ -500,13 +572,44 @@ export function DocumentsManager() {
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
-      <OriginalDialog
-        document={originalDocument}
-        open={originalDocument !== null}
-        openSequence={originalOpenSequence}
-        titleSnapshot={originalTitleSnapshot}
-        triggerElement={originalTrigger}
-        onClose={handleCloseOriginal}
+      <ConfirmDialog
+        open={deleteDialog.document !== null}
+        title="Delete document?"
+        description={
+          dialogDocument ? (
+            <div className="space-y-2">
+              <p
+                title={dialogDocument.filename}
+                className="line-clamp-2 break-words font-semibold text-slate-950 [overflow-wrap:anywhere]"
+              >
+                {dialogDocument.filename}
+              </p>
+              <p>
+                This permanently removes the file, all of its versions, and any
+                chats that used it. This cannot be undone.
+              </p>
+              {dialogDocument.version >= 2 && (
+                <p>
+                  This includes all {dialogDocument.version} versions.
+                </p>
+              )}
+            </div>
+          ) : null
+        }
+        confirmLabel="Delete document"
+        tone="danger"
+        pending={deleteDialog.pending}
+        errorMessage={deleteDialog.error}
+        fallbackFocusRef={focusFallbackRef}
+        onConfirm={handleConfirmDelete}
+        onCancel={() =>
+          setDeleteDialog((current) => ({
+            ...current,
+            document: null,
+            pending: false,
+            error: null,
+          }))
+        }
       />
     </div>
   );
