@@ -1,19 +1,5 @@
-import { Suspense } from "react";
-import { DocumentsSkeleton } from "@/components/documents/DocumentsSkeleton";
-import { UserScopedDocumentsManager } from "@/components/documents/UserScopedDocumentsManager";
+import { DocumentsPageContent } from "@/components/documents/DocumentsPageContent";
 
 export default function DocumentsPage() {
-  return (
-    <section className="space-y-2">
-      <h1 className="text-2xl font-semibold text-slate-900">Your documents</h1>
-      <p className="text-sm text-slate-600">
-        Upload documents and track their processing status.
-      </p>
-      <div className="pt-4">
-        <Suspense fallback={<DocumentsSkeleton />}>
-          <UserScopedDocumentsManager />
-        </Suspense>
-      </div>
-    </section>
-  );
+  return <DocumentsPageContent />;
 }

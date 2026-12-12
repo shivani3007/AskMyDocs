@@ -6,13 +6,13 @@ import type { Document } from "@/lib/types";
 type DocumentListProps = {
   documents: Document[];
   onRetry: (document: Document) => Promise<void>;
-  onDelete: (document: Document) => Promise<void>;
+  onRequestDelete: (document: Document) => void;
 };
 
 export function DocumentList({
   documents,
   onRetry,
-  onDelete,
+  onRequestDelete,
 }: DocumentListProps) {
   return (
     <div className="w-full">
@@ -58,7 +58,7 @@ export function DocumentList({
               key={document.id}
               document={document}
               onRetry={onRetry}
-              onDelete={onDelete}
+              onRequestDelete={onRequestDelete}
             />
           ))}
         </tbody>
