@@ -15,6 +15,7 @@ import {
 } from "@/lib/constants";
 import type { Document, UploadResponse } from "@/lib/types";
 import { DocumentList } from "@/components/documents/DocumentList";
+import { OriginalDialog } from "@/components/documents/OriginalDialog";
 import { UploadBox } from "@/components/documents/UploadBox";
 
 type ManagerState = {
@@ -85,6 +86,14 @@ export function DocumentsManager() {
   const [connectionProblem, setConnectionProblem] = useState(false);
   const [announcement, setAnnouncement] = useState("");
   const [deletedChatsNotice, setDeletedChatsNotice] = useState("");
+  const [originalDocument, setOriginalDocument] = useState<Document | null>(
+    null,
+  );
+  const [originalTrigger, setOriginalTrigger] =
+    useState<HTMLElement | null>(null);
+  const [originalTitleSnapshot, setOriginalTitleSnapshot] = useState("");
+  const [originalOpenSequence, setOriginalOpenSequence] = useState(0);
+  const [interactionVersion, setInteractionVersion] = useState(0);
   const documentsRef = useRef<Document[]>([]);
   const loadedLimitRef = useRef(LIST_PAGE_SIZE);
   const listRequestSequenceRef = useRef(0);
@@ -242,6 +251,25 @@ export function DocumentsManager() {
     },
     [refreshDocuments, replaceDocuments],
   );
+
+  const handleOpenOriginal = useCallback(
+    (document: Document, trigger: HTMLButtonElement) => {
+      setInteractionVersion((version) => version + 1);
+      setOriginalOpenSequence((sequence) => sequence + 1);
+      setOriginalTrigger(trigger);
+      setOriginalTitleSnapshot(document.filename);
+      setOriginalDocument(document);
+    },
+    [],
+  );
+
+  const handleDeleteConfirmation = useCallback(() => {
+    setOriginalDocument(null);
+  }, []);
+
+  const handleCloseOriginal = useCallback(() => {
+    setOriginalDocument(null);
+  }, []);
 
   async function handleLoadMore() {
     const offset = documentsRef.current.length;
@@ -445,6 +473,9 @@ export function DocumentsManager() {
                 documents={state.documents}
                 onRetry={handleRetry}
                 onDelete={handleDelete}
+                onOriginal={handleOpenOriginal}
+                onDeleteConfirmation={handleDeleteConfirmation}
+                interactionVersion={interactionVersion}
               />
             </div>
             <div className="flex flex-col items-start justify-between gap-3 text-sm text-slate-600 sm:flex-row sm:items-center">
@@ -469,6 +500,14 @@ export function DocumentsManager() {
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {announcement}
       </p>
+      <OriginalDialog
+        document={originalDocument}
+        open={originalDocument !== null}
+        openSequence={originalOpenSequence}
+        titleSnapshot={originalTitleSnapshot}
+        triggerElement={originalTrigger}
+        onClose={handleCloseOriginal}
+      />
     </div>
   );
 }

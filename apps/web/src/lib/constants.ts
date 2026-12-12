@@ -24,6 +24,8 @@ export const QUESTION_MAX_LENGTH = 2000;
 export const CHAT_REQUEST_TIMEOUT_MS = 90000;
 // Maximum source snippet length shown before expanding.
 export const SNIPPET_PREVIEW_CHARS = 160;
+// Keep original text previews within a readable and responsive size.
+export const TEXT_PREVIEW_MAX_CHARS = 200_000;
 // Number of conversations requested on each sidebar page.
 export const CONVERSATIONS_PAGE_SIZE = 30;
 // Maximum document records checked for chat availability and processing status.

@@ -22,6 +22,13 @@ export const documentIdParamSchema = z.object({
   id: z.string().pipe(z.uuid({ error: "Invalid document id" })),
 });
 
+export const originalQuerySchema = z.object({
+  download: z
+    .unknown()
+    .optional()
+    .transform((value) => value === "1" || value === "true"),
+});
+
 export const uploadSessionSchema = z.object({
   filename: z.string().min(1).max(1024),
   sizeBytes: z.number().int().positive(),
@@ -34,6 +41,7 @@ export const uploadCompleteSchema = z.object({
 
 export type ListQuery = z.infer<typeof listQuerySchema>;
 export type DocumentIdParams = z.infer<typeof documentIdParamSchema>;
+export type OriginalQuery = z.infer<typeof originalQuerySchema>;
 export type UploadSessionInput = z.infer<typeof uploadSessionSchema>;
 export type UploadCompleteInput = z.infer<typeof uploadCompleteSchema>;
 

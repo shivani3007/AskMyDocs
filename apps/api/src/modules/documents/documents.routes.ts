@@ -9,6 +9,7 @@ import {
   createUploadSessionController,
   deleteDocumentController,
   getDocumentController,
+  getOriginalFileController,
   listDocumentsController,
   retryDocumentController,
   uploadDocumentController,
@@ -16,6 +17,7 @@ import {
 import {
   documentIdParamSchema,
   listQuerySchema,
+  originalQuerySchema,
   uploadCompleteSchema,
   uploadSessionSchema,
 } from "./documents.schema";
@@ -41,6 +43,12 @@ documentsRouter.post(
   completeBlobUploadController
 );
 documentsRouter.post("/", uploadSingleFile, uploadDocumentController);
+documentsRouter.get(
+  "/:id/file",
+  validate(documentIdParamSchema, "params"),
+  validate(originalQuerySchema, "query"),
+  getOriginalFileController
+);
 documentsRouter.get(
   "/:id",
   validate(documentIdParamSchema, "params"),

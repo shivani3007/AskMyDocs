@@ -7,7 +7,9 @@ import { validateUpload } from "./documents.validation";
 import {
   countActiveForUser,
   DocumentRow,
+  DocumentFileRow,
   deleteAllVersions,
+  findDocumentFile,
   findByStorageKeyForUser,
   findByIdForUser,
   findActiveByFilename,
@@ -21,8 +23,11 @@ import { AppError } from "../../utils/AppError";
 import {
   ALLOWED_UPLOAD_TYPES,
   HTTP_STATUS,
+  ORIGINAL_FILE_CONTENT_TYPES,
+  ORIGINAL_FILE_LOG_ERROR_CODE_MAX_LENGTH,
   STORAGE_REMOVE_MAX_ATTEMPTS,
   STORAGE_REMOVE_RETRY_DELAY_MS,
+  VIEWABLE_INLINE_TYPES,
 } from "../../config/constants";
 import type { ListQuery } from "./documents.schema";
 
@@ -317,6 +322,73 @@ export async function getDocument(
     throw new AppError(HTTP_STATUS.NOT_FOUND, "Document not found");
   }
   return toPublicDocument(document);
+}
+
+export interface OriginalFileDependencies {
+  findDocumentFile: typeof findDocumentFile;
+  readFile: (storageKey: string) => Promise<Buffer>;
+}
+
+const originalFileDependencies: OriginalFileDependencies = {
+  findDocumentFile,
+  readFile: (storageKey) => storage.read(storageKey),
+};
+
+function getStorageErrorCode(error: unknown): string {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    /^[A-Za-z0-9_-]+$/.test(error.code)
+  ) {
+    return error.code.slice(0, ORIGINAL_FILE_LOG_ERROR_CODE_MAX_LENGTH);
+  }
+  return "UNKNOWN";
+}
+
+export async function getOriginalFile(
+  userId: string,
+  id: string,
+  download: boolean,
+  dependencies: OriginalFileDependencies = originalFileDependencies
+): Promise<{
+  buffer: Buffer;
+  contentType: string;
+  filename: string;
+  inline: boolean;
+}> {
+  const document = await dependencies.findDocumentFile(id, userId);
+  if (!document) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Document not found");
+  }
+
+  let buffer: Buffer;
+  try {
+    buffer = await dependencies.readFile(document.storage_key);
+  } catch (error) {
+    console.error(`Original file read failed (${getStorageErrorCode(error)})`);
+    throw new AppError(
+      HTTP_STATUS.NOT_FOUND,
+      "The original file is no longer available"
+    );
+  }
+
+  const knownContentType = Object.hasOwn(
+    ORIGINAL_FILE_CONTENT_TYPES,
+    document.mime_type
+  )
+    ? ORIGINAL_FILE_CONTENT_TYPES[
+        document.mime_type as keyof typeof ORIGINAL_FILE_CONTENT_TYPES
+      ]
+    : undefined;
+  const contentType = knownContentType ?? "application/octet-stream";
+  const inline =
+    knownContentType !== undefined &&
+    !download &&
+    (VIEWABLE_INLINE_TYPES as readonly string[]).includes(document.mime_type);
+
+  return { buffer, contentType, filename: document.filename, inline };
 }
 
 export async function retryDocument(

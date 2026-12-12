@@ -101,6 +101,8 @@ Question -> (rewrite follow-up) -> embed -> hybrid search (this user's chunks on
 
 **Upload and versioning.** Files are checked by extension and by content (magic bytes, valid text, a `.docx` zip structure check without unpacking). The file is stored under a random name, never the user's file name, and a `documents` row is created with status `processing`. Uploading the same file name again creates a new version: the new version becomes the active one and the old version is deactivated. Uploading identical content again is detected with a SHA-256 hash and does not create a version.
 
+The **Original** action opens the exact stored upload for any processing status. PDFs are shown inline, TXT and MD are shown as plain text, and DOCX files can be downloaded.
+
 **Ingestion.** A background queue parses the file and splits it into chunks of about 500 tokens with a small overlap. Embeddings are created in batches and everything is saved in one transaction, after which the status becomes `ready` (or `failed` with a readable reason and a Retry button). When a new version is ready, the chunks of older versions are removed. Documents left in `processing` by a restart are picked up again.
 
 **Tables.** PDF tables are rebuilt from the position of each text item (rows by vertical position, cells by horizontal gaps) and rendered as `cell | cell | cell` rows. A table becomes its own chunk, is never merged with text and is never overlapped. A very large table is split by rows with the header row repeated in every part. Word and Markdown tables are handled the same way.
@@ -156,7 +158,7 @@ Question -> (rewrite follow-up) -> embed -> hybrid search (this user's chunks on
 - **Retries with backoff for Gemini rate-limit errors during ingestion.** Planned, but not in this version.
 - **A watchdog for documents stuck in "Processing" and cleanup of old version files.** A failed or stuck document can be retried manually; old version files stay until the document is deleted.
 - **OCR for scanned PDFs.** Large and slow. Scanned files are rejected with a clear message instead of producing empty results.
-- **Preview of the original file** and "click a source to open it in context".
+- **Jumping from a citation to its exact passage** in the original file.
 - **Refresh tokens, email verification, password reset, account deletion.** Not needed for the brief's scenario.
 - **Sharing documents between users.** It conflicts with the privacy requirement.
 - **Redis-backed queue and rate limits, request logging, end-to-end automated tests.** Next steps for a production version.
@@ -170,7 +172,7 @@ Question -> (rewrite follow-up) -> embed -> hybrid search (this user's chunks on
 3. **Wrong or missing answers on complex tables.** Rebuilding tables from text positions can mis-assign cells in merged-cell or multi-column layouts, and scanned documents are not supported at all.
 4. **The AI provider is a single point of failure and a cost risk.** Embeddings for a long PDF can hit the provider's rate limits and fail the document (it can be retried). Without per-user rate limits and caps, one user could burn the quota.
 5. **The background queue lives inside the API process.** On serverless hosting (such as the deployed version), a function can stop right after the response, and jobs are not shared between instances. The restart recovery helps, but a real job queue is the proper fix. [Confirm how ingestion behaves in your deployment and adjust this line.]
-6. **File storage.** Uploaded files are kept on [local disk / object storage]. On hosting with temporary disks, files can disappear, and old version files are not cleaned up automatically. [Adjust.]
+6. **File storage.** Local development uses disk storage; the Vercel API uses private Vercel Blob storage, so originals persist after an upload request and across function instances. Old version files are not cleaned up automatically.
 7. **Stateless login tokens.** A copied token works until it expires (7 days by default), even after logout.
 8. **Filtered vector search at scale.** The user filter is applied after the index lookup, so with many users a small library could get fewer results than expected. pgvector's iterative scan setting is the fix.
 9. **Follow-up rewriting can misread context.** It falls back to the original question on failure, but a wrong rewrite would search for the wrong thing. It adds one model call per follow-up.
@@ -257,7 +259,7 @@ Developer tools in `apps/api/scripts/` (not part of the app): `npm run inspect -
 ## 9. If I had more time
 
 1. Rate limits and per-user caps, with retries and backoff for the Gemini API.
-2. A real job queue and object storage so ingestion and files survive serverless hosting.
+2. A durable job queue so ingestion work survives serverless function lifetimes.
 3. A source preview: click a citation to see the exact passage in the document.
 4. An evaluation set of questions with known answers to measure retrieval quality when changing chunk size or thresholds.
 5. Automated end-to-end tests for the six concerns above (privacy, versions, deletion, injection, tables, refusal).
@@ -268,8 +270,9 @@ Create a **Private** Vercel Blob store and connect it to the Vercel deployment
 that runs the API service. Vercel supplies the Blob credentials to the service.
 When the API runs on Vercel, the browser uploads files directly to Blob using a
 short-lived, owner-scoped upload URL; the API then reads, validates, and records
-the file. Local development continues to use disk storage and does not require
-Blob credentials.
+the file. The original remains in private Blob storage after the upload request
+ends; it is not kept on the function's temporary disk. Local development
+continues to use disk storage and does not require Blob credentials.
 
 
 `CLAUDE.md` records repository instructions and AI setup notes. Do not commit

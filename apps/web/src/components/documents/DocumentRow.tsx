@@ -10,6 +10,9 @@ type DocumentRowProps = {
   document: Document;
   onRetry: (document: Document) => Promise<void>;
   onDelete: (document: Document) => Promise<void>;
+  onOriginal: (document: Document, trigger: HTMLButtonElement) => void;
+  onDeleteConfirmation: () => void;
+  interactionVersion: number;
 };
 
 function formatFileSize(sizeBytes: number): string {
@@ -50,18 +53,24 @@ export function DocumentRow({
   document,
   onRetry,
   onDelete,
+  onOriginal,
+  onDeleteConfirmation,
+  interactionVersion,
 }: DocumentRowProps) {
   const [pendingAction, setPendingAction] = useState<
     "retry" | "delete" | null
   >(null);
   const [actionError, setActionError] = useState("");
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmingDeleteVersion, setConfirmingDeleteVersion] = useState<
+    number | null
+  >(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
   const confirmationId = `delete-confirmation-${document.id}`;
+  const confirmingDelete = confirmingDeleteVersion === interactionVersion;
 
   const closeConfirmation = useCallback(() => {
-    setConfirmingDelete(false);
+    setConfirmingDeleteVersion(null);
     requestAnimationFrame(() => deleteButtonRef.current?.focus());
   }, []);
 
@@ -99,7 +108,7 @@ export function DocumentRow({
     setActionError("");
     try {
       await onDelete(document);
-      setConfirmingDelete(false);
+      setConfirmingDeleteVersion(null);
     } catch (error) {
       setActionError(getErrorMessage(error));
     } finally {
@@ -220,6 +229,14 @@ export function DocumentRow({
             </button>
           )}
           <button
+            type="button"
+            aria-label={`View original ${document.filename}`}
+            className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+            onClick={(event) => onOriginal(document, event.currentTarget)}
+          >
+            Original
+          </button>
+          <button
             ref={deleteButtonRef}
             type="button"
             disabled={pendingAction !== null}
@@ -228,8 +245,9 @@ export function DocumentRow({
             aria-controls={confirmingDelete ? confirmationId : undefined}
             className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
             onClick={() => {
+              onDeleteConfirmation();
               setActionError("");
-              setConfirmingDelete(true);
+              setConfirmingDeleteVersion(interactionVersion);
             }}
           >
             Delete

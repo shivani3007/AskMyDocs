@@ -28,6 +28,13 @@ export interface DocumentListRow extends DocumentRow {
   chunk_count: number | string;
 }
 
+export interface DocumentFileRow {
+  filename: string;
+  mime_type: string;
+  storage_key: string;
+  size_bytes: number | string;
+}
+
 interface DocumentWithStorageKey extends DocumentListRow {
   storage_key: string;
 }
@@ -319,6 +326,20 @@ export async function findByIdForUser(
              WHERE c.document_id = d.id AND c.user_id = d.user_id) AS chunk_count
      FROM documents d
      WHERE d.id = $1 AND d.user_id = $2
+     LIMIT 1`,
+    [id, userId]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function findDocumentFile(
+  id: string,
+  userId: string
+): Promise<DocumentFileRow | null> {
+  const result = await query<DocumentFileRow>(
+    `SELECT filename, mime_type, storage_key, size_bytes
+     FROM documents
+     WHERE id = $1 AND user_id = $2
      LIMIT 1`,
     [id, userId]
   );
