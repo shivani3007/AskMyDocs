@@ -58,7 +58,7 @@ routes.use("/documents", documentsRouter);
 routes.use("/chat", chatRouter);
 
 app.use("/api", routes); // Vercel: /api/auth/login
-app.use("/", routes);    // Local: Next proxy strips /api -> /auth/login
+// app.use("/", routes);    // Local: Next proxy strips /api -> /auth/login
 
 app.use(notFound);
 app.use(errorHandler);
