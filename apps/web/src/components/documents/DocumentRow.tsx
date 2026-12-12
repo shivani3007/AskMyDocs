@@ -10,6 +10,9 @@ type DocumentRowProps = {
   document: Document;
   onRetry: (document: Document) => Promise<void>;
   onRequestDelete: (document: Document) => void;
+  onOriginal: (document: Document, trigger: HTMLButtonElement) => void;
+  onDeleteConfirmation: () => void;
+  interactionVersion: number;
 };
 
 function formatFileSize(sizeBytes: number): string {
@@ -50,6 +53,8 @@ export function DocumentRow({
   document,
   onRetry,
   onRequestDelete,
+  onOriginal,
+  onDeleteConfirmation,
 }: DocumentRowProps) {
   const [pendingAction, setPendingAction] = useState<"retry" | null>(null);
   const [actionError, setActionError] = useState("");
@@ -142,10 +147,21 @@ export function DocumentRow({
           )}
           <button
             type="button"
+            aria-label={`View original ${document.filename}`}
+            className="rounded-lg border border-indigo-300 bg-white px-3 py-2 text-sm font-medium text-indigo-800 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700"
+            onClick={(event) => onOriginal(document, event.currentTarget)}
+          >
+            Original
+          </button>
+          <button
+            type="button"
             disabled={pendingAction !== null}
             aria-label={`Delete ${document.filename}`}
             className="rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-medium text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:cursor-not-allowed disabled:opacity-60"
-            onClick={() => onRequestDelete(document)}
+            onClick={() => {
+              onDeleteConfirmation();
+              onRequestDelete(document);
+            }}
           >
             Delete
           </button>
