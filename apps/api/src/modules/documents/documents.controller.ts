@@ -1,15 +1,113 @@
 import { RequestHandler } from "express";
-import { HTTP_STATUS } from "../../config/constants";
-import { AppError } from "../../utils/AppError";
+import { issueSignedToken } from "@vercel/blob";
 import {
+  handleUploadPresigned,
+  type HandleUploadPresignedBody,
+} from "@vercel/blob/client";
+import { HTTP_STATUS } from "../../config/constants";
+import { env } from "../../config/env";
+import { AppError } from "../../utils/AppError";
+import { isVercelBlobEnabled } from "../../storage";
+import {
+  createDocumentUploadSession,
+  getBlobUploadContentType,
   getDocument,
   listDocuments,
   retryDocument,
   deleteDocument,
   uploadDocument,
+  uploadDocumentFromStorage,
 } from "./documents.service";
 import type { PublicDocument } from "./documents.service";
-import type { DocumentIdParams, ListQuery } from "./documents.schema";
+import type {
+  DocumentIdParams,
+  ListQuery,
+  UploadCompleteInput,
+  UploadSessionInput,
+} from "./documents.schema";
+
+const BLOB_UPLOAD_URL_TTL_MS = 10 * 60 * 1000;
+
+export const createUploadSessionController: RequestHandler<
+  Record<string, string>,
+  ReturnType<typeof createDocumentUploadSession>,
+  UploadSessionInput
+> = async (req, res) => {
+  if (!req.user) {
+    throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
+  }
+
+  res.status(HTTP_STATUS.OK).json(
+    createDocumentUploadSession(
+      req.user.id,
+      req.body.filename,
+      req.body.sizeBytes
+    )
+  );
+};
+
+export const createBlobUploadUrlController: RequestHandler<
+  Record<string, string>,
+  unknown,
+  HandleUploadPresignedBody
+> = async (req, res) => {
+  if (!req.user) {
+    throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
+  }
+  if (!isVercelBlobEnabled) {
+    throw new AppError(HTTP_STATUS.NOT_FOUND, "Upload endpoint not found");
+  }
+
+  const userId = req.user.id;
+  const maxFileSize = env.MAX_UPLOAD_MB * 1024 * 1024;
+  const result = await handleUploadPresigned({
+    body: req.body,
+    request: req,
+    getSignedToken: async (pathname) => {
+      const contentType = getBlobUploadContentType(userId, pathname);
+      const validUntil = Date.now() + BLOB_UPLOAD_URL_TTL_MS;
+      const token = await issueSignedToken({
+        pathname,
+        operations: ["put"],
+        allowedContentTypes: [contentType],
+        maximumSizeInBytes: maxFileSize,
+        validUntil,
+      });
+
+      return {
+        token,
+        urlOptions: {
+          allowedContentTypes: [contentType],
+          maximumSizeInBytes: maxFileSize,
+          validUntil,
+          addRandomSuffix: false,
+          allowOverwrite: false,
+        },
+      };
+    },
+  });
+  res.status(HTTP_STATUS.OK).json(result);
+};
+
+export const completeBlobUploadController: RequestHandler<
+  Record<string, string>,
+  { document: PublicDocument; duplicate?: boolean },
+  UploadCompleteInput
+> = async (req, res) => {
+  if (!req.user) {
+    throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
+  }
+
+  const result = await uploadDocumentFromStorage(
+    req.user.id,
+    req.body.storageKey,
+    req.body.filename
+  );
+  res.status(result.duplicate ? HTTP_STATUS.OK : HTTP_STATUS.CREATED).json({
+    document: result.document,
+    ...(result.duplicate ? { duplicate: true } : {}),
+  });
+};
 
 export const uploadDocumentController: RequestHandler = async (req, res) => {
   if (!req.user) {

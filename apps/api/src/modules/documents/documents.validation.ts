@@ -14,7 +14,7 @@ function isAllowedExtension(extension: string): extension is AllowedExtension {
 }
 
 export function validateUpload(
-  file: Express.Multer.File,
+  file: Pick<Express.Multer.File, "buffer">,
   safeName: string
 ): { mimeType: string; ext: AllowedExtension } {
   if (file.buffer.length === 0) {
