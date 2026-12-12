@@ -34,6 +34,28 @@ export const ALLOWED_UPLOAD_TYPES = {
   ".md": "text/markdown",
 } as const;
 
+/** Safe response content types keyed by the MIME type stored at upload time. */
+export const ORIGINAL_FILE_CONTENT_TYPES = {
+  "application/pdf": "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "text/plain": "text/plain; charset=utf-8",
+  "text/markdown": "text/plain; charset=utf-8",
+} as const;
+
+/** MIME types that may be rendered in an authenticated inline response. */
+export const VIEWABLE_INLINE_TYPES = [
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+] as const;
+
+/** Maximum number of characters rendered in the original text preview. */
+export const TEXT_PREVIEW_MAX_CHARS = 200_000;
+
+/** Maximum error-code characters included in original-file storage logs. */
+export const ORIGINAL_FILE_LOG_ERROR_CODE_MAX_LENGTH = 32;
+
 /** Maximum declared uncompressed size of a DOCX archive, in mebibytes. */
 export const DOCX_MAX_UNCOMPRESSED_MB = 100;
 /** Maximum number of entries accepted in a DOCX archive. */

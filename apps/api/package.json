@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "GEMINI_CHAT_MODEL=mock-model tsx --test src/rag/chunk.test.ts src/rag/parse.test.ts src/rag/docx.test.ts src/rag/embed.test.ts src/rag/generate.test.ts src/rag/retrieve.test.ts src/rag/prompt.test.ts src/rag/rewrite.test.ts src/rag/llm.test.ts src/middleware/privateResponse.test.ts src/modules/privacy.isolation.integration.test.ts src/modules/chat/chat.schema.test.ts src/modules/chat/chat.repository.test.ts src/modules/chat/chat.service.test.ts src/modules/documents/ingestion.queue.test.ts src/modules/documents/documents.schema.test.ts src/modules/documents/documents.delete.test.ts src/modules/documents/documents.upload.test.ts src/storage/disk.test.ts",
+    "test": "GEMINI_CHAT_MODEL=mock-model tsx --test src/rag/chunk.test.ts src/rag/parse.test.ts src/rag/docx.test.ts src/rag/embed.test.ts src/rag/generate.test.ts src/rag/retrieve.test.ts src/rag/prompt.test.ts src/rag/rewrite.test.ts src/rag/llm.test.ts src/middleware/privateResponse.test.ts src/modules/privacy.isolation.integration.test.ts src/modules/chat/chat.schema.test.ts src/modules/chat/chat.repository.test.ts src/modules/chat/chat.service.test.ts src/modules/documents/ingestion.queue.test.ts src/modules/documents/documents.schema.test.ts src/modules/documents/documents.delete.test.ts src/modules/documents/documents.upload.test.ts src/modules/documents/documents.originalFile.test.ts src/storage/disk.test.ts",
     "inspect": "tsx scripts/inspect-document.ts",
     "inspect-retrieval": "tsx scripts/inspect-retrieval.ts",
     "inspect-rewrite": "tsx scripts/inspect-rewrite.ts",

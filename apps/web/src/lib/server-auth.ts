@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AUTH_CHECK_TIMEOUT_MS } from "@/lib/constants";
 import type { User } from "@/lib/api";
 
@@ -55,9 +55,39 @@ export async function getServerUserFromApi(
   return { status: "authenticated", user: result.user };
 }
 
+function getSameOriginApiBaseUrl(requestHeaders: Headers): string {
+  const host =
+    requestHeaders.get("x-forwarded-host")?.split(",")[0]?.trim() ??
+    requestHeaders.get("host");
+  const forwardedProtocol = requestHeaders
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const protocol =
+    forwardedProtocol ?? (process.env.NODE_ENV === "development" ? "http" : "https");
+
+  if (!host || (protocol !== "http" && protocol !== "https")) {
+    throw new Error("Unable to determine the same-origin API URL");
+  }
+
+  const origin = new URL(`${protocol}://${host}`);
+  if (
+    origin.username ||
+    origin.password ||
+    origin.pathname !== "/" ||
+    origin.search ||
+    origin.hash
+  ) {
+    throw new Error("Unable to determine the same-origin API URL");
+  }
+
+  return new URL("/api", origin).toString().replace(/\/$/, "");
+}
+
 export async function getServerUser(): Promise<ServerUserResult> {
+  const requestHeaders = await headers();
   const cookieHeader = (await cookies()).toString();
   const apiInternalUrl =
-    process.env.API_INTERNAL_URL ?? "http://localhost:4000";
+    process.env.API_INTERNAL_URL ?? getSameOriginApiBaseUrl(requestHeaders);
   return getServerUserFromApi(fetch, apiInternalUrl, cookieHeader);
 }

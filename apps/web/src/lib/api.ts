@@ -33,6 +33,14 @@ export class ApiError extends Error {
   }
 }
 
+export function originalFileUrl(
+  id: string,
+  { download = false }: { download?: boolean } = {},
+): string {
+  const url = `/api/documents/${encodeURIComponent(id)}/file`;
+  return download ? `${url}?download=1` : url;
+}
+
 type ApiFetchOptions = {
   method?: string;
   body?: unknown;
@@ -194,6 +202,44 @@ export function listDocuments(
   return apiFetch<ListResponse>(`/documents?${query}`, {
     redirectOnUnauthorized: true,
   });
+}
+
+export async function getOriginalText(
+  id: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  let response: Response;
+  try {
+    response = await fetch(originalFileUrl(id), {
+      credentials: "same-origin",
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+    throw new ApiError(
+      0,
+      "Cannot reach the server. Please try again.",
+    );
+  }
+
+  const text = await response.text();
+  if (!response.ok) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.location.replace("/login?sessionExpired=1");
+    }
+
+    const payload = parseJson(text);
+    const message =
+      isRecord(payload) && typeof payload.error === "string"
+        ? payload.error
+        : "Something went wrong";
+    throw new ApiError(response.status, message, getFieldErrors(payload));
+  }
+
+  return text;
 }
 
 export async function deleteDocument(

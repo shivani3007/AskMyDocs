@@ -16,6 +16,7 @@ import {
 } from "@/lib/constants";
 import type { Document, UploadResponse } from "@/lib/types";
 import { DocumentList } from "@/components/documents/DocumentList";
+import { OriginalDialog } from "@/components/documents/OriginalDialog";
 import { UploadBox } from "@/components/documents/UploadBox";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 

@@ -1,4 +1,5 @@
 export type DocumentStatus = "processing" | "ready" | "failed";
+export type OriginalFileKind = "pdf" | "text" | "docx" | "unsupported";
 
 export type Document = {
   id: string;

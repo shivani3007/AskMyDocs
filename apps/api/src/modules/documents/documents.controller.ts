@@ -8,10 +8,12 @@ import { HTTP_STATUS } from "../../config/constants";
 import { env } from "../../config/env";
 import { AppError } from "../../utils/AppError";
 import { isVercelBlobEnabled } from "../../storage";
+import type { OriginalFileDependencies } from "./documents.service";
 import {
   createDocumentUploadSession,
   getBlobUploadContentType,
   getDocument,
+  getOriginalFile,
   listDocuments,
   retryDocument,
   deleteDocument,
@@ -22,6 +24,7 @@ import type { PublicDocument } from "./documents.service";
 import type {
   DocumentIdParams,
   ListQuery,
+  OriginalQuery,
   UploadCompleteInput,
   UploadSessionInput,
 } from "./documents.schema";
@@ -163,6 +166,63 @@ export const getDocumentController: RequestHandler<
   const document = await getDocument(req.user.id, res.locals.params.id);
   res.status(HTTP_STATUS.OK).json({ document });
 };
+
+function contentDisposition(filename: string, inline: boolean): string {
+  const safeFilename =
+    filename
+      .replace(/[\u0000-\u001f\u007f-\u009f"\\/]/g, "")
+      .trim() || "file";
+  const asciiFallback = safeFilename.replace(/[^\x20-\x7e]/g, "_");
+  const encodedFilename = encodeURIComponent(safeFilename).replace(
+    /[!'()*]/g,
+    (character) =>
+      `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+
+  return `${inline ? "inline" : "attachment"}; filename="${asciiFallback}"; filename*=UTF-8''${encodedFilename}`;
+}
+
+export function createOriginalFileController(
+  dependencies?: OriginalFileDependencies
+): RequestHandler<
+  Record<string, string>,
+  Buffer,
+  unknown,
+  unknown,
+  { params: DocumentIdParams; query: OriginalQuery }
+> {
+  return async (req, res) => {
+    if (!req.user) {
+      throw new AppError(HTTP_STATUS.UNAUTHORIZED, "Not authenticated");
+    }
+
+    const file = await getOriginalFile(
+      req.user.id,
+      res.locals.params.id,
+      res.locals.query.download,
+      dependencies
+    );
+    const contentSecurityPolicy =
+      file.contentType === "application/pdf"
+        ? "frame-ancestors 'self'"
+        : "default-src 'none'; sandbox";
+
+    res.setHeader("Content-Type", file.contentType);
+    res.setHeader("Content-Length", file.buffer.length);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Content-Disposition",
+      contentDisposition(file.filename, file.inline)
+    );
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("Vary", "Cookie");
+    res.setHeader("Content-Security-Policy", contentSecurityPolicy);
+    res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+    res.status(HTTP_STATUS.OK).send(file.buffer);
+  };
+}
+
+export const getOriginalFileController = createOriginalFileController();
 
 export const retryDocumentController: RequestHandler<
   Record<string, string>,
