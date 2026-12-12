@@ -14,16 +14,34 @@ const GENERIC_FAILURE_MESSAGE =
   "Processing failed unexpectedly, please try again";
 const EMPTY_CHUNKS_MESSAGE = "The file contains no readable text";
 
-function errorType(error: unknown): string {
+function errorDetails(error: unknown): {
+  errorType: string;
+  errorMessage?: string;
+  errorCode?: string | number;
+} {
+  const details: {
+    errorType: string;
+    errorMessage?: string;
+    errorCode?: string | number;
+  } = {
+    errorType: typeof error,
+  };
+
+  if (error instanceof Error) {
+    details.errorType = error.name;
+    details.errorMessage = error.message.slice(0, 500);
+  }
+
   if (
     typeof error === "object" &&
     error !== null &&
-    "constructor" in error &&
-    typeof error.constructor === "function"
+    "code" in error &&
+    (typeof error.code === "string" || typeof error.code === "number")
   ) {
-    return error.constructor.name;
+    details.errorCode = error.code;
   }
-  return typeof error;
+
+  return details;
 }
 
 function logFinalStatus(
@@ -136,7 +154,7 @@ export async function ingestDocument(documentId: string): Promise<void> {
       if (!deleted && !(error instanceof IngestionError)) {
         console.error("Document ingestion failed", {
           documentId,
-          errorType: errorType(error),
+          ...errorDetails(error),
         });
       }
     } catch (markError) {
@@ -154,12 +172,12 @@ export async function ingestDocument(documentId: string): Promise<void> {
       if (!(error instanceof IngestionError)) {
         console.error("Document ingestion failed", {
           documentId,
-          errorType: errorType(error),
+          ...errorDetails(error),
         });
       }
       console.error("Could not update ingestion status", {
         documentId,
-        errorType: errorType(markError),
+        ...errorDetails(markError),
       });
       logFinalStatus(documentId, chunkCount, startedAt, "status_update_failed");
     }

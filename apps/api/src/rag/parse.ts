@@ -295,6 +295,11 @@ async function parsePdf(buffer: Buffer): Promise<ParsedDocument> {
     if (error instanceof IngestionError) {
       throw error;
     }
+    console.error("PDF parsing failed", {
+      errorType: error instanceof Error ? error.name : typeof error,
+      errorMessage:
+        error instanceof Error ? error.message.slice(0, 500) : undefined,
+    });
     throw new IngestionError(PDF_READ_ERROR);
   } finally {
     if (document) {
