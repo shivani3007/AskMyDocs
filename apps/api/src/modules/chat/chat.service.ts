@@ -11,6 +11,8 @@ import { IngestionError } from "../../rag/errors";
 import { embedQuery } from "../../rag/embed";
 import { generateAnswer, ModelAnswer } from "../../rag/llm";
 import { buildPrompt } from "../../rag/prompt";
+import { rewriteQuestion as rewriteFollowUpQuestion } from "../../rag/rewrite";
+import type { RewriteHistoryMessage } from "../../rag/rewrite";
 import { RetrievedChunk, retrieveChunks } from "../../rag/retrieve";
 import {
   findConversationForUser,
@@ -67,6 +69,10 @@ interface ChatDependencies {
     limit: number
   ) => Promise<RecentMessageRow[]>;
   embedQuery: (question: string) => Promise<number[]>;
+  rewriteQuestion: (
+    question: string,
+    history: RewriteHistoryMessage[]
+  ) => Promise<string>;
   retrieveChunks: (
     userId: string,
     question: string,
@@ -86,6 +92,7 @@ const defaultDependencies: ChatDependencies = {
   findConversationForUser,
   getRecentMessages,
   embedQuery,
+  rewriteQuestion: rewriteFollowUpQuestion,
   retrieveChunks,
   buildPrompt,
   generateAnswer,
@@ -150,9 +157,18 @@ export async function askQuestion(
     );
   }
 
+  let searchQuery = input.question;
+  if (history.some((message) => message.role === "user")) {
+    try {
+      searchQuery = await dependencies.rewriteQuestion(input.question, history);
+    } catch {
+      searchQuery = input.question;
+    }
+  }
+
   let queryEmbedding: number[];
   try {
-    queryEmbedding = await dependencies.embedQuery(input.question);
+    queryEmbedding = await dependencies.embedQuery(searchQuery);
   } catch (error) {
     if (error instanceof IngestionError) {
       throw new AppError(
@@ -165,7 +181,7 @@ export async function askQuestion(
 
   const chunks = await dependencies.retrieveChunks(
     userId,
-    input.question,
+    searchQuery,
     queryEmbedding
   );
   let answer = NO_ANSWER_MESSAGE;

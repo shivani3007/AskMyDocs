@@ -65,6 +65,204 @@ test("empty retrieval saves the no-answer and skips model generation", async () 
   assert.deepEqual(result.message.citations, []);
 });
 
+test("follow-up retrieval uses the rewrite but preserves the original question", async () => {
+  const priorMessages = [
+    {
+      id: "prior-user",
+      role: "user" as const,
+      content: "Where is the schedule?",
+      answered: null,
+      created_at: new Date("2026-01-01T00:00:00.000Z"),
+    },
+    {
+      id: "prior-assistant",
+      role: "assistant" as const,
+      content: "The schedule is in the staff handbook.",
+      answered: true,
+      created_at: new Date("2026-01-01T00:00:01.000Z"),
+    },
+  ];
+  const originalQuestion = "And for Zone D?";
+  const rewrittenQuestion = "What is the schedule for Zone D?";
+  let embeddingQuestion = "";
+  let retrievalQuestion = "";
+  let promptQuestion = "";
+  let savedQuestion = "";
+  let savedTitle = "";
+  let rewriteCalls = 0;
+
+  const result = await askQuestion(
+    "user-id",
+    { question: originalQuestion, conversationId: "conversation-id" },
+    {
+      findConversationForUser: async () => ({
+        id: "conversation-id",
+        title: "Where is the schedule?",
+        created_at: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+      getRecentMessages: async () => priorMessages,
+      rewriteQuestion: async (question, history) => {
+        rewriteCalls += 1;
+        assert.equal(question, originalQuestion);
+        assert.deepEqual(history, priorMessages);
+        return rewrittenQuestion;
+      },
+      embedQuery: async (question) => {
+        embeddingQuestion = question;
+        return [0.1];
+      },
+      retrieveChunks: async (_userId, question) => {
+        retrievalQuestion = question;
+        return [retrievedChunk];
+      },
+      buildPrompt: ({ question }) => {
+        promptQuestion = question;
+        return {
+          systemInstruction: "",
+          contents: [{ role: "user", parts: [{ text: question }] }],
+        };
+      },
+      generateAnswer: async () => ({
+        answerable: true,
+        answer: "The Zone D schedule.",
+        usedSources: [1],
+      }),
+      saveExchange: async (exchange) => {
+        savedQuestion = exchange.question;
+        savedTitle = exchange.title;
+        return savedExchange;
+      },
+    }
+  );
+
+  assert.equal(rewriteCalls, 1);
+  assert.equal(embeddingQuestion, rewrittenQuestion);
+  assert.equal(retrievalQuestion, rewrittenQuestion);
+  assert.equal(promptQuestion, originalQuestion);
+  assert.equal(savedQuestion, originalQuestion);
+  assert.equal(savedTitle, originalQuestion);
+  assert.equal(result.message.content, "The Zone D schedule.");
+  assert.equal("searchQuery" in result, false);
+});
+
+test("first chat message skips follow-up rewriting", async () => {
+  let rewriteCalls = 0;
+  let embeddingQuestion = "";
+  const result = await askQuestion(
+    "user-id",
+    { question: "What is parental leave?" },
+    {
+      rewriteQuestion: async () => {
+        rewriteCalls += 1;
+        return "unexpected rewrite";
+      },
+      embedQuery: async (question) => {
+        embeddingQuestion = question;
+        return [0.1];
+      },
+      retrieveChunks: async () => [],
+      saveExchange: async () => savedExchange,
+    }
+  );
+
+  assert.equal(rewriteCalls, 0);
+  assert.equal(embeddingQuestion, "What is parental leave?");
+  assert.equal(result.message.content, NO_ANSWER_MESSAGE);
+});
+
+test("a failed rewrite falls back to normal retrieval and answering", async () => {
+  const priorMessages = [
+    {
+      id: "prior-user",
+      role: "user" as const,
+      content: "Where is the schedule?",
+      answered: null,
+      created_at: new Date("2026-01-01T00:00:00.000Z"),
+    },
+  ];
+  const originalQuestion = "And for Zone D?";
+  let embeddingQuestion = "";
+  let retrievalQuestion = "";
+
+  const result = await askQuestion(
+    "user-id",
+    { question: originalQuestion, conversationId: "conversation-id" },
+    {
+      findConversationForUser: async () => ({
+        id: "conversation-id",
+        title: "Where is the schedule?",
+        created_at: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+      getRecentMessages: async () => priorMessages,
+      rewriteQuestion: async () => {
+        throw new Error("rewrite unavailable");
+      },
+      embedQuery: async (question) => {
+        embeddingQuestion = question;
+        return [0.1];
+      },
+      retrieveChunks: async (_userId, question) => {
+        retrievalQuestion = question;
+        return [retrievedChunk];
+      },
+      generateAnswer: async () => ({
+        answerable: true,
+        answer: "The Zone D schedule.",
+        usedSources: [1],
+      }),
+      saveExchange: async (exchange) => {
+        assert.equal(exchange.question, originalQuestion);
+        return savedExchange;
+      },
+    }
+  );
+
+  assert.equal(embeddingQuestion, originalQuestion);
+  assert.equal(retrievalQuestion, originalQuestion);
+  assert.equal(result.message.content, "The Zone D schedule.");
+  assert.equal(result.message.answered, true);
+});
+
+test("a rewritten query with no chunks keeps the no-answer behavior", async () => {
+  let modelCalled = false;
+  let savedAnswer = "";
+  const result = await askQuestion(
+    "user-id",
+    { question: "And for Zone D?", conversationId: "conversation-id" },
+    {
+      findConversationForUser: async () => ({
+        id: "conversation-id",
+        title: "Where is the schedule?",
+        created_at: new Date("2026-01-01T00:00:00.000Z"),
+      }),
+      getRecentMessages: async () => [
+        {
+          id: "prior-user",
+          role: "user" as const,
+          content: "Where is the schedule?",
+          answered: null,
+          created_at: new Date("2026-01-01T00:00:00.000Z"),
+        },
+      ],
+      rewriteQuestion: async () => "What is the schedule for Zone D?",
+      embedQuery: async () => [0.1],
+      retrieveChunks: async () => [],
+      generateAnswer: async () => {
+        modelCalled = true;
+        return { answerable: true, answer: "Unexpected", usedSources: [1] };
+      },
+      saveExchange: async (exchange) => {
+        savedAnswer = exchange.answer;
+        return savedExchange;
+      },
+    }
+  );
+
+  assert.equal(modelCalled, false);
+  assert.equal(savedAnswer, NO_ANSWER_MESSAGE);
+  assert.equal(result.message.content, NO_ANSWER_MESSAGE);
+});
+
 test("an unanswerable model response is returned without citations", async () => {
   const result = await askQuestion(
     "user-id",
